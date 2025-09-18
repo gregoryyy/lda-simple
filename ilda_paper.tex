@@ -1,0 +1,997 @@
+%% the LaTeX macro package from Springer-Verlag
+%% for Lecture Notes in Computer Science,
+%% version 2.2 for LaTeX2e
+%%
+\documentclass[orivec]{llncs}
+%%
+\usepackage{./myoptions}
+\usepackage{pdfsync}
+\synctex=1
+
+\newif\ifcode
+\codefalse
+%\codetrue
+
+\usepackage{listings}
+%
+\begin{document}
+%
+
+\renewcommand{\topfraction}{1.0}
+\renewcommand{\textfraction}{0.0}
+
+% graphics directory command
+\newcommand\dirx[1]{../../myfigures/#1}
+%\renewcommand\dirx[1]{./#1}
+
+%\newcommand\req[1]{(\ref{eq:#1})}
+\renewcommand\req[1]{(\ref{eq:#1})}
+
+% backward compatibility of citations
+\def\citep#1{\cite{#1}}
+\def\citet#1{\cite{#1}}
+\def\citeauthor#1{\cite{#1}}
+
+\pagestyle{headings}
+%
+\title{``Infinite LDA'' --\\ Implementing the HDP with minimum code complexity}
+%
+\titlerunning{}  % abbreviated title (for running head)
+%                                     also used for the TOC unless
+%                                     \toctitle is used
+\subtitle{Technical note TN2011/1}
+%
+\author{Gregor Heinrich}
+%
+\authorrunning{Heinrich}   % abbreviated author list (for running head)
+%
+\institute{
+%vsonix GmbH\\
+arbylon.net\\
+Darmstadt, Germany\\
+\email{gregor@arbylon.net}
+}
+
+\maketitle
+
+\begin{abstract}%
+Shows how the hierarchical Dirichlet process (HDP) may be implemented in a simple way, following the idea that the HDP is an extension to its parametric counterpart, latent Dirichlet allocation (LDA).
+
+Document version: draft, version 0.93, 31 Mar. 2011 (version 0.1: May 2008).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+The hierarchical Dirichlet process \cite{teh_06hdp} has been frequently used to implement non-parametric admixture models, i.e., such models that estimate the number of mixture components, which parametric models like latent Dirichlet allocation \cite{blei_03lda} fall short of.
+
+Unfortunately, the structure of the HDP seems to impose a level of complexity in existing implementations like that of Yee Whye Teh (``np-bayes'', Matlab / C) or that of Chong Wang (C++, with split-merge operations) that makes them highly demanding to understand for non-experts without an extensive amount of time for analysing them, despite their stability and excellent quality. One may argue that this time invested will facilitate understanding of the underlying principles, and it indeed does, but to ``flatten the learning curve'', a simpler basis for experimentation may be a desirable alternative.
+
+This is the reason for ``yet another HDP implementation'', and in particular, the goal may be to come (subjectively) as close as possible to an understanding of the HDP as an extension of the finite LDA model, adding an estimator for the number of topics and the associated parameters. Because of this goal, the implementation considered here is simply called ``infinite LDA''.
+
+This note is targeted at students of LDA that want to walk some extra steps to understand what's beyond the finite model. From my experience, there seems to be such a high interest in making LDA independent of choosing the number of topics $K$ that it isn't a stark exaggeration to say that a large portion of the people studying LDA have at least thought about studying the HDP as its natural extension. This note is therefore hopefully filling a gap of ``simpler'' texts about the subject. It will give some simple introduction to the HDP in Section \ref{sec:hdp} and will explain the open-source implementation from a technical and implementational background in Section \ref{sec:impl}.
+
+
+\section{Some background on the HDP}
+\label{sec:hdp}
+We can view the latent Dirichlet allocation (LDA) model as a Bayesian version of the admixture model. An admixture is a mixture of mixtures, and in LDA, documents are modeled as mixtures of topics, and topics as mixtures of terms (unique words). A more detailed explanation of LDA is found in the original literature \cite{blei_03lda} and \cite{griffiths_steyvers04}, or in tutorials like \cite{heinrich09textest}. The intuition behind this type of mixing is illustrative for text: A document is composed of some thematic units (topics), which are obscured by word-choice noise. By being able to match documents via topics, documents become similar that have synonymous but literally different words, which would be missed for literal matching. Bayesian analysis of this in LDA is supposed to find the topic distributions of the documents and the term-distributions of the topics given the words observed in documents.
+
+The question that arises in models like LDA is how many topics a given set of texts has, or equivalently how many its mixtures are composed of, which is a dimension that should be estimated from the data. This is where the Dirichlet process enters the scene, and in the following I try to explain the Dirichlet process based on an understanding of the Dirichlet distribution and using some derivation steps from \cite{teh10}. However, in this document, a minimum of concepts will be introduced necessary to understand the ``mechanism'' behind the HDP. For more technically thorough explanations, please refer to \cite{teh_06hdp,teh_jordan09,neal98,teh10}. In fact, these articles are explicitly recommended after understanding the concepts described here.
+
+\keyhead{Dirichlet process.} The Dirichlet process (DP) is a stochastic process that generates probability distributions, in a way generalising the Dirichlet distribution (DD) that generates multinomial parameter vectors and thus distributions over discrete categories. 
+
+Let's have a look at the DD, which is described in more detail in \cite{heinrich09textest}. The DD $\ddirch(\vec\alpha)$ has a positive parameter vector $\vec\alpha$, which may actually be considered a discrete distribution $G_{0}$ over a set of categories $k\in [1,K]$ scaled by $\alpha$:
+\begin{align}
+\ddirch(\vec\alpha) \equiv \ddirch(\alpha G_{0})\,,\quad G_{0} = \smallsum_{k=1}^{K} \pi_{0k}\delta(x - k)\,,\quad\smallsum_{k} \pi_{0k} = 1
+\end{align}
+where $\delta(x)$ is the Dirac function that has a unit integral and is non-zero only at $x=0$. We call $G_{0}$ a base distribution of the DD. In effect, $G_{0}$ is a distribution that has $K$ spikes with height $\pi_{0k}$ at locations 1 to $K$, and the DD produces from this samples that are distributions of the same form:
+\begin{align}
+G\sim \ddirch(\alpha G_{0})\quad\Rightarrow \quad G = \smallsum_{k=1}^{K} \pi_{k}\delta(x - k)\,,\quad \smallsum_{k} \pi_{k} = 1\,,
+\label{eq:ddsamp}
+\end{align}
+that is, samples $G$ are discrete distributions with parameters $\vec \pi_{k}$. In fact, the samples $G$ have an expectation of $G_{0}$, from which they deviate according to the precision parameter $\alpha$, which may be considered a kind of inverse variance.
+
+Informally speaking, the DP extends the DD by generalising the base distribution from the discrete $G_{0}$ to ``almost any''  distribution $H_{0}$ defined on some support set $S(H_{0})$. For instance, the Gaussian has a support set of $S(\dnorm(\cdot)) = \mathbb R$. Interestingly, samples from the DP then are still discrete but instead of the category labels $k$ of the DD (or their locations on the $x$-axis, $\delta(x-k)$), the point masses of the DP samples are somewhere on the support set $S(H_{0})$, and \req{ddsamp} generalises to:
+\begin{align}
+H\sim \ddp(\alpha H_{0})\quad\Rightarrow\quad H = \smallsum_{k=1}^{\infty} \pi_{k}\delta(x - \ttheta_{k})\,,\quad\smallsum_{k} \pi_{k} = 1\,,\quad\;\ttheta_{k}\in S(H_{0})\,,
+\label{eq:dpsamp}
+\end{align}
+that is, samples $H$ are discrete distributions over an infinite number of points $\ttheta_{k}$ in the support space of the base distribution that have weights $\pi_{k}$. The defining property of the DP is that its samples have weights $\pi_{k}$ and locations $\ttheta_{k}$ distributed in such a way that when partitioning $S(H)$ into finitely many arbitrary disjoint subsets $S_{1},\dots, S_{J}$, $J<\infty$, the sums of the weights $\pi_{k}$ in each of these $J$ subsets are distributed according to a Dirichlet distribution that is parametrised by $\alpha$ and a discrete base distribution (like $G_{0}$) whose weights are equal to the integrals of the base distribution $H_{0}$ over the subsets $S_{n}$. Denoting the subset weight by $H(S_{n})$, i.e., the sum of the $\pi_{k}$ whose $\ttheta_{k}$ lie in $S_{n}$, and the subset integral over the base distribution by $H_{0}(S_{n})$, we may express the defining property of the DP as:
+\begin{align}
+H(S_{1}), \dots, H(S_{J}) \sim \ddirch( \alpha H_{0}(S_{1}), \dots, \alpha H_{0}(S_{J}))\,.
+\label{eq:dpdef}
+\end{align}
+Taking the example of a Gaussian base distribution $\dnorm(0, 1)$ and three intervals $S_{1} = (-\infty, -1]$, $S_{2} = (-1, 1]$ and $S_{3} = (1, \infty)$, we get:
+\begin{align}
+%H((-\infty,-1]), H((-1,1]), H((1, \infty)) 
+H(S_{1}), H(S_{2}), H(S_{3}) 
+\sim \ddirch( \alpha \,\text{erf}(-1), \alpha (\text{erf}(1) - \text{erf}(-1)), \alpha (1 - \text{erf}(1)))\,.
+\end{align}
+
+Analogous to the DD that generates imperfect copies of the base distribution $G_{0}$ (the expectation of its samples) with the precision $\alpha$, the DP generates  samples that may be considered imperfect, discretised copies of the base distribution $H_{0}$ with precision $\alpha$. The higher the precision $\alpha$, the better the sums of weights in the subsets, $H(S_{\!j})$ match the probability mass in the respective regions of the base distribution, $H_{0}(S_{\!j})$.
+
+\keyhead{Posterior.} When sampling from a DD given prior samples $\{x_{i}\}$, the conjugacy of Dirichlet and multinomial distributions leads to a posterior that takes into account the prior observations as pseudo-counts added to the scaled base distribution:
+\begin{align}
+\ddirch(\vec\pi\,|\,\alpha G_{0}) \;|\; \{ x_{i}\} = \ddirch(\vec\pi \,|\, \alpha G_{0} + \vec n)\,,\quad \vec n = \{n_{k}\}\,,\; n_{k} = \smallsum_{i = 1}^{n} \delta(k - x_{i})\,,
+\label{eq:dpdirpost}
+\end{align}
+which may be easily justified using Bayes rule and the definitions of the multinomial and DD:
+\begin{align}
+p(\vec\pi\,|\, \{x_{i}\}, \alpha G_{0}) 
+&\propto \smallprod_{i}\dmulti(x_{i}\,|\,\vec\pi)\ddirch(\vec \pi\,|\, \alpha G_{0})
+%= \frac{1}{\fbeta(\alpha G_{0})}
+\propto
+\smallprod_{k} \pi_{k}^{\alpha G_{0}(k) + n_{k}- 1}
+\propto \ddirch(\vec\pi\,|\,\alpha G_{0} + \vec n)\,.
+\label{eq:dirclust}
+\end{align}
+In the DP, this generalises to adding pseudo-counts to the scaled base distribution $\alpha H_{0}$:
+\begin{align}
+H(S_{1}), \dots, H(S_{N}) \;|\; \{ \ttheta_{i} \} \sim \ddirch( \alpha H_{0}(S_{1}) + n_{1}, \dots, \alpha H_{0}(S_{N}) + n_{N})\,,\; n_{j} = \smallsum_{i = 1}^{n} \delta(S_{\!j} - \ttheta_{i})\,.
+\label{eq:defdp}
+\end{align}
+where $\delta(S_{\!j} - x)$ is 1 for every $x\eq \ttheta_{k} \in S_{\!j}$.
+Considering that the DP sample has infinitely many ``spikes'' at locations $\ttheta_{k}$, we may use this to rewrite the posterior given observations:
+\begin{align}
+H\;|\;\{\ttheta_{i}\} \sim \ddp(\alpha H_{0} + \smallsum_{i=1}^{n} \delta(x - \ttheta_{i})) \,,
+%= \ddp\Bigg((\alpha +n) \cdot \Bigg(\frac{\alpha}{\alpha + n} H + \frac{n}{\alpha + n}\frac{\smallsum_{i = 1}^{n} \delta(x - \ttheta_{i})}{ n} \Bigg)  \Bigg)\,.
+\label{eq:dppost}
+\end{align}
+which may be separated into a modified precision $\alpha' = \alpha + n$ and base distribution $H_{0}' = \alpha H_{0} / (\alpha + n)  + 1/(\alpha + n) \cdot\sum_{i=1}^{n}\delta(x - \ttheta_{i})$, i.e., a mixture distribution with components $H_{0}$ and $1/n \cdot \sum_{i} \delta(x - \ttheta_{i})$, the empirical distribution of the observations.
+
+\keyhead{Predictive distribution.} When considering the predictive distribution of the DP, i.e., the probability of a new data point $\ttheta_{i}$ drawn from some $H\sim\ddp(\alpha H)$ given known observations $\{\ttheta_{i}\}_{i=1}^{n}$, the DP reveals one of its most important properties: it's clustering behaviour.%that can be expressed by  sampling with over-replacement or the Polya urn. 
+
+Again starting with DD, consider to draw a distribution $G \sim \ddirch(\alpha G_{0})$, and to draw $n$ data points $\{x_{i}\}_{i=1}^{n}$ from $G$. Knowing both $\alpha G_{0}$ and $\{x_{i}\}$, the predictive distribution of a new value $x$ becomes:
+\begin{align}
+x \sim G \;|\; \{x_{i}\}, \alpha G_{0} \sim \ddirch(\vec \pi\,|\,\alpha G_{0} + \vec n) \quad\Rightarrow\quad 
+p(x\eq k\,|\,\{x_{i}\}, \alpha G_{0}) = \frac{n_{k} + \alpha G_{0}(k)}{n + \alpha}\,,
+\end{align}
+which again is due to the conjugacy between the DD and the multinomial distribution, integrating out $G$:
+\begin{align}
+p(x\eq k\,|\, \{x_{i}\}, \alpha G_{0}) 
+&= \smallint \dmulti(x\eq k\,|\,\vec\pi)\,\ddirch(\vec \pi\,|\, \alpha G_{0} + \vec n) \;d G\,,  
+\notag\\
+%&
+%\mkern-13mu\stackrel{d G \equiv d\vec \pi}{=} \int \pi_{k}\frac{1}{\fbeta(\alpha G_{0} + \vec n)}\prod_{k} \pi_{k}^{\alpha G_{0}(k) + n_{k}- 1} \D \vec \pi\\
+&= \frac{\fbeta(\alpha G_{0} + \vec n + \delta(x - k))}{\fbeta(\alpha G_{0} + \vec n)}
+= \frac{\alpha G_{0}(k) + n_{k}}{\alpha + n}\,.\notag\\
+x \;|\; \{x_{i}\}, \alpha G_{0} &\sim \frac{\alpha G_{0} + \sum_{k=1}^{K} n_{k}\delta(x-k)}{\alpha + n}\,.
+\label{eq:dirclust}
+\end{align}
+This illustrates the well-known ``rich-get-richer'' behaviour of the DD, which amplifies dimensions $k$ that have observations associated with them. 
+
+Generalising this to the DP, we consider a draw $H\sim \ddp(\alpha H_{0})$ as defined above and draw $\{\ttheta_{i}\}_{i=1}^{n} \sim H$. As $H$ is discrete and therefore conjugate to the DD that governs the partition weights of $H$, we may as well integrate it out. We want the probability of choosing a subset $S_{\!j}$ out of $H\,|\,\{\ttheta_{i}\}$, which we know from \req{dpdirpost} follows a DD. Using \req{dppost} and \req{dpdef}, we get the subset probability masses as expectations over the posterior DP sample: 
+\begin{align}
+p(\ttheta \in S_{\!j}\,|\,\{\ttheta_{i}\}, \alpha H_{0}) = \Ex{H(S_{\!j})\,|\,\{\ttheta_{i}\}, \alpha H_{0}} = \frac{\alpha H_{0}(S_{j})}{n + \alpha} + \frac{\sum_{i} \delta(S_{j} - \ttheta_{i})}{n + \alpha}\,.
+\end{align}
+Integrating out $H$ here means summing over $H(S_{j})$ over all partitions, which yields:
+% whose partitions are $\sim \ddirch(\alpha H_{0} + \sum_{i}\delta(S_{j} - 
+%\ttheta_{i}))$, and assuming that each observed $\ttheta_{k}$ belongs to one $S_{j}$, we get:
+\begin{align}
+\ttheta \;|\; \{\ttheta_{i}\}, \alpha H_{0} \sim \frac{\alpha H_{0} + \sum_{i=1}^{n}\delta(\ttheta - \ttheta_{i})}{n + \alpha}
+=
+\frac{\alpha H_{0} + \sum_{k=1}^{K^{+}}n_{k}\delta(\ttheta - \ttheta_{k})}{n + \alpha}
+\label{eq:dpclust}
+\end{align}
+where $K^{+}$ is now a value that may increase as new data are observed: Either a new sample $\ttheta\sim H$ has been already seen, $\ttheta = \ttheta_{k} = \ttheta_{i}, i < n$, or a new $\ttheta_{k}$ is observed, incrementing $K^{+}$. Note that \req{dirclust} and \req{dpclust} are structurally identical but differ in effect due to the different properties of $G_{0}$ and $H_{0}$. 
+
+Similar to the DD, the DP enforces behaviour of the samples that tend to repeat existing observations, only that the arbitrary base distribution $H_{0}$ now replaces the discrete distribution $G_{0}$ (that adds weight to \emph{existing} $\ttheta_{k}$) and adds weight to \emph{unknown} components out of a set of the infinitely many point masses in $H$. This modifies the ``rich-get-richer'' behaviour in the sense that the precision parameter $\alpha$ does not ``pull'' values towards the discrete weights of the base distribution but rather to offer additional locations in the parameter space $S(H_{0})$ that may fit observations better. 
+
+
+\begin{figure*}[t]
+\centering
+\subfigure[Finite mixture.]{
+\centering
+\hskip1cm
+%\psfig{figure=../myfigures/fig_dm,width=4.5cm}
+\includegraphics[width=3.2cm,bb =  6.8cm 21.3cm 11.4cm 26cm]{\dirx{fig_dm2-a4}}
+%\psfig{figure=../../myfigures/fig_dirmix.eps,width=4.5cm}
+\label{fig:dm}
+}
+\hspace{0.95cm}
+\subfigure[Predictive label distribution.]{
+\centering
+\psfig{figure=\dirx{fig_dirmix-postsamp},width=4.8cm}
+\label{fig:dirmixsamples}
+}\\
+\subfigure[Infinite mixture.]{
+\centering
+\includegraphics[width=3.2cm,bb = 6.0cm 20.8cm 10.45cm 25.5cm]{\dirx{fig_dpm2-a4}}
+%\psfig{figure=../myfigures/fig_dpm,width=4.5cm}
+\label{fig:dpm}
+}
+\hspace{1.8cm}
+\subfigure[Predictive component distribution.]{
+\centering
+%\psfig{figure=../../myfigures/fig_dpmdist.eps,width=6cm}
+\psfig{figure=\dirx{fig_dpm-postsamp},width=4.8cm}
+\label{fig:dpmsamples}
+}
+\caption{Mixture models: finite with Dirichlet prior in component weights, infinite with DP prior on the components (weights and locations), $\dbeta(2,6)$ as base distribution.}
+\label{fig:dpmall}
+\end{figure*}
+
+\keyhead{Dirichlet process mixtures.} The clustering behaviour of the DP is exploited in the class of DP mixture (DPM) models that draw components $\ttheta_{i}\sim H$ from a DP sample $H\sim \ddp(\alpha H_{0})$, where $H_{0}$ is the component base distribution. According to \req{dpclust}, samples $\ttheta_{i}$ are either known components $\ttheta_{i} = \ttheta_{k}, k \le K^{+}$ (or, equivalently, $\ttheta_{i} = \ttheta_{j}, j < n$) or new components drawn from $\ttheta_{i} \sim H_{0}$, and observations are drawn thus from known or unknown components $x_{i}\sim \ttheta_{i}$. The advantage of this scheme is that the number of components $K^{+}$ is not required as an input parameter of the model but grows with the data, leading to a fully \emph{non-parametric} mixture model. 
+
+In Fig. \ref{fig:dpmall}, the principle of the DPM model is illustrated (bottom), comparing it with a finite mixture (top). Starting with the finite case, we have a model that uses Dirichlet-distributed mixture proportions, $\vec\pi\sim\ddirch(\alpha)$ and a base distribution $G_{0}$. Note that the effect of the base distribution is not shown here; it can be any distribution parametrised by $\vec\phi_{k}$ which themselves are drawn from their base distribution, $\vec\phi_{k}\sim G_{0}$. The parameters $\alpha$ in the finite mixture influences the weighting between the $K$ components, as is seen in (b). 
+
+The infinite case shown in (c) uses a DP sample as a prior on the components $\vec\phi_{n}$, which takes the role of both the distribution over components $\vec\pi = \{\pi_{k}\}$ and over component locations $\vec\phi_{k}$ in (a). As can be seen from the chart of the predictive component distribution, there is a clustered probability weight at locations in the support set of $G_{0}$ where parameters have already been observed. The parameter $\alpha$ in the infinite mixture influences the weighting between the existing components and new components, as is seen in (d).
+
+
+\keyhead{Sampling schemes.} For both the DD and DP, illustrative sampling scenarios may be formulated based on the predictive distributions. For the DD, the P\'olya urn scheme expresses the clustering behaviour: An urn is filled with of balls of unit size, $K$ colours and in quantities that match the weights in the scaled discrete distribution $\alpha G_{0}$ (for fractional $\alpha G_{0}(k)$, we allow ball segments, assuming that they are chosen with likelihoods that match their size). After drawing a ball (or segment) from the urn and observing its colour, it is returned to the urn together with an additional ball of the same colour, and the next sample can be taken. This is also called ``sampling with over-replacement''. 
+
+For the DP, the P\'olya urn sampling scheme may be generalised: Instead of an initial set of balls (and segments) with $K$ colours and counts according to $\alpha G_{0}$, the urn is now filled with a liquid that has infinitely many different colour mixtures, distributed according to $H_{0}$. The absolute amount of liquid is equal to $\alpha$. The first sample in this ``generalised sampling with over-replacement'' scheme now draws a volume of liquid and returns the liquid and an additional ball of the sampled liquid colour. The second sample either draws the ball or from the liquid and adds the sampled colour and so on.
+
+Alternatively, in the DP and DPM literature, the metaphor of a ``Chinese restaurant process'' (CRP) has been used to illustrate the sampling behaviour: A Chinese restaurant has infinitely many tables, and customers enter the room, deciding whether to share a table $k$ with other customers with probability $n_{k}$ or choosing a new table with probability $\alpha$. Sharing a table $k$ corresponds to drawing values from a component $\vec\ttheta_i = \vec\ttheta_{j}$ that has been seen before, and sitting at a new table to a sample from the base distribution. The Chinese restaurant process is typically described by the label likelihoods of predictive samples, marginalising component locations $\ttheta_{k}$ from \req{dpclust}:
+\begin{align}
+	p(x\eq k|\{x_{i}\},\alpha) 
+  =
+  \begin{cases}
+  \displaystyle{\frac{n_{k}}{n+\alpha}} &n_{k}>0\\[8pt]
+  \displaystyle{\frac{\alpha}{n+\alpha}} &\text{new table/colour/component.}
+  \end{cases}
+	\label{eq:polyapredlikinf2}
+\end{align}
+
+
+
+
+\keyhead{Hierarchical Dirichlet process.} Although modelling mixtures with DP priors turns out simple, when considering admixture as in the LDA model, things become more complicated because in effect multiple parameters $\vec\phi_{k}$ are supposed to be shared among documents (which are mixtures of $\vec\phi_{k}$ with proportions defined by $\vec\theta_{m}$; please refer to \cite{heinrich09textest} for explanations on LDA and the notation used). A na\"ive approach would be to sample weights $\vec\theta_{m}\sim G \sim \ddp(\alpha G_{0})$ and then from these weights the indices $z_{m,n}\eq k$ for the $\vec\phi_{k}$ in the document. This works but does not implement admixture, as it clusters $\vec\theta_{m}$ to either new parameters or reusing existing ones, thus rather creating a hard clustering of documents, as has been shown in \cite{yu_05}. 
+
+Another approach that may be considered is to sample $\vec\phi_{k}$ for every word $(m,n)$, thus creating new components or topics as needed, i.e., sampling $\vec\phi_{m,n}\sim H_{0}$. The question is how to make the $\vec\phi_{m,n}$ shared between documents. If they are created from a single base distribution (following LDA, this should be $\ddirch(\beta)$), i.e., $\vec\phi_{m,n} \sim G_{m}\sim\ddp(\alpha \ddirch(\beta))$, each $G_{m}$ will create its own set of spikes in the parameter space from the continuous Dirichlet base distribution. Therefore almost surely documents will have disjoint $\vec\phi_{m,n}$, which prevents sharing of topics.
+
+The solution is to share a \emph{discrete} base distribution between documents whose spikes may be shared. The idea of the hierarchical DP is to create such a discrete base distribution for the document DPs by sampling from a DP itself. In such a hierarchy, the root DP gets the Dirichlet of the topics from LDA as a base distribution, $H\sim \ddp(\gamma\ddirch(\beta))$, and each document samples from $H$, so it ``filters'' its set of discrete masses, generating a distribution over a subset of them, $G_{m}\sim\ddp(\alpha H)$. The masses $\vec\phi_{k}$ shared between the different $G_{m}$ have associated the same meaning as the $\vec\phi_{k}\sim \ddirch(\beta)$ in LDA.
+
+\begin{figure*}[t]
+\centering
+\subfigure[]{
+\centering
+\includegraphics[width=3.3cm,bb = 6.8cm 18.5cm 11.2cm 26cm]{\dirx{fig_hdp-a4}}
+\label{fig:hdp-bn}
+}
+\hspace{0.7cm}
+\subfigure[]{
+\centering
+\includegraphics[width=3.3cm,bb = 6.8cm 18.5cm 11.2cm 26cm]{\dirx{fig_hdp-sbp-a4}}
+\label{fig:hdp-sbp-bn}
+}
+\hspace{0.7cm}
+\subfigure[]{
+\centering
+\includegraphics[width=3.3cm,bb = 6.8cm 18.5cm 11.2cm 26cm]{\dirx{fig_hdp-lda-a4}}
+\label{fig:hdp-lda-bn}
+}
+\caption{Hierarical Dirichlet process: (a) Bayesian network of full model, (b) its representation with stick-breaking prior, and (c) LDA as the finite equivalent to the HDP.}
+\label{fig:hdp}
+\end{figure*}
+The actual Bayesian network of the full model is given in Fig. \ref{fig:hdp-bn}, but according to the discrete nature of the sample $G_{0}$, a simplified representation may be given in Fig. \ref{fig:hdp-sbp-bn} that uses an infinite-dimensional multinomial $\vec\pi$ to represent the root DP sample $G_{0}$ as the prior over document multinomials $\vec\theta_{m}$ that represent the document DP samples $G_{m}$ and can be used to explicitly sample topic indicator variables $z_{m,n}$. 
+
+This representation has been often termed the stick-breaking prior (SBP \cite{teh10}) representation because a priori the point masses of $\vec\pi$ are distributed like the lengths of pieces broken off a stick infinitely many times with break points distributed $\dbeta(1,\alpha)$ on the stick remaining at each step \cite{sethuraman94}. This stick-breaking process is often referred to as GEM distribution (after Griffiths--Engen--McCloskey), $\vec\pi\sim \dgem(\alpha)$.
+
+Interestingly, both $\vec\theta_{m}$ and $z_{m,n}$ are equivalent to those in LDA, only that $\vec\theta$ are infinite-dimensional and distributed according to $\vec\theta_{m}\sim\ddirch(\alpha_{0}\vec\pi)$. In this representation, the base distribution $G_{\phi}=\ddirch(\beta)$ can be explicitly indexed by the topic indicators $z_{m,n}\eq k$. For reference, the Bayesian network of LDA is given in Fig. \ref{fig:hdp-lda-bn}.
+
+In HDP, the DP clustering scheme still applies, but now an additional layer needs to be added to accommodate for the clustering between DPs, yielding the Chinese restaurant franchise (CRF) process \cite{teh_06hdp} as a samling scheme: There are now $M$ Chinese restaurants, and each one has infinitely many tables. On each table the restaurant serves one of infinitely many dishes that other restaurants may serve as well. When entering the restaurant, customers not only choose a table (topic; sample from $G_{\phi}$ appearing in $G_{0}$), but also whether they may have a dish popular among several restaurants (topic shared among documents; samples from $G_{\phi}$ appearing in several $G_{m}$).
+
+\section{Infinite LDA as simple HDP implementation}
+\label{sec:impl}
+The published inference algorithms relevant to the HDP belong to Gibbs sampling \cite{teh_06hdp} and variational methods (including collapsed ones) \cite{kurihara_07}. Here, we focus on a Gibbs sampling method that empirically proved effective while staying close to the parametric case. The methods described in the literature, namely the CRF-based techniques in \cite{teh_04hdp,teh_06hdp} and their improvements and simplifications by work like \cite{goldwater_06} and \cite{blunsom_09}, all use the CRF representation (i.e., integrate out the root DP sample $G_{0}$).
+
+
+to develop a simplified approach based on the CRF representation (i.e., integrating out the DPs), and in
+. Gibbs sampling for the HDP is based on one of the DP representations described above, SBP or CRF. Alternatively, a ``direct assignment'' technique has been shown to be flexible enough to work with extensions of the basic HDP model \cite{teh_06hdp,porteous_08} and will be adopted here. There are various other approaches to implement HDP inference, so in the seminal several algorithms exhibit high implementation complexity and memory footprint, which led  further improvements and correction to this algorithm have been presented. Another approach is to use slice sampling from the SBP prior directly, similar to \cite{teh_07ibp} for the related Indian buffet process.
+
+Directly sampling in the stick-breaking representation does not integrate out the Dirichlet process and modularises the inference equations into finite and infinite parts. This follows the original approach of \cite{teh_06hdp} but uses a variant proposed by \cite{porteous10}.
+
+Consider an LDA model where the Dirichlet hyperparameter $\vec\alpha$ is split into a scalar precision $\alpha$ and a base distribution $\vec\tau$ with $\vec\tau\sim\ddirch(\gamma/K)$. Taking this to the limit $K\rightarrow\infty$, the HDP is represented by a root distribution $\vec\tau\sim\ddirch(\gamma/K)$, i.e., the weak limit approximation of the weights of a stick-breaking representation of the Dirichlet process \cite{ishwaran_zarepour02}%,ishwaran_james01}
+, and its descendant distributions $\vec\theta_{m}\sim\ddirch(\alpha\vec\tau)$ \cite{teh_06hdp,porteous_08multihdp}. As in collapsed Gibbs sampling, the root level parameters $\vec\tau$ may in principle be integrated out. However, as the Dirichlet is not conjugate to itself, integration becomes difficult and things may be easier when the parameters are kept in the model directly. 
+
+Another advantage of the SBP-based approach is that the infinite extension of the coupled mixture (LDA) retains the structure of the finite case for the Gibbs update of $z$:
+\begin{align}
+p(z_{i}\eq k|\cdot) \propto (n_{m,k}^{\sans{i}} + \alpha\tau_{k}) \cdot \frac{n_{k,t}^{\sans i} + \beta}{n_{k}^{\sans i} + V\beta}
+\label{eq:hdpz}
+\end{align}
+with $\alpha$ as a precision parameter  now. Note that the sampling space has $K+1$ dimensions, with the last point mass $\alpha\tau_{K+1}/V$, which represents all unseen components. Whenever this mass is sampled, a new topic is created.
+%Comparing this to (\ref{eq:mngibbs}) reveals the virtually perfect similarity. 
+
+%Different from finite models, the smoothing influence of the Dirichlet hyperparameter $\alpha\tau_{k}$ ,,, is now used to create new components if the mass is sampled. On the other hand, once counts $n_{m,k}$ drop to zero, there is no chance for the component to be drawn again via the smoothing mass. This different assignment strategy for unlikely topics is an informal but illustrative explanation of the difference between the Dirichlet distribution and process approaches, one trying to cope with its fixed number of components, the other adapting it.
+
+%The parameters $\tau_{k}$ can now be sampled using an augmentation scheme, i.e., adding variables $u_{\cdot}$ that simplify the sampling process for a posterior $p(\ttheta|x)$ using a distribution $p(u|x)$:
+%\begin{align}
+%p(\ttheta|x) &= \smallint p(\ttheta|x,u)p(u|x)\D y = \Exx{p(u|x)}{\ttheta|x,u}\\
+%&\approx R^{-1}\smallsum_{r} p(\theta|x,u_{r}) \text{ with } u_{r}|x\sim p(u_{r}|x)
+%\end{align}
+
+The prior proportions $\vec\tau$ can be sampled by simulating how new components are created for $n_{m,k}$ draws from the DP with precision $\alpha\tau_{k}$ (dishes in the CRF), which is a sequence of Bernoulli trials for each $m$ and $k$:
+\begin{align}
+p(m_{m,k,r}\eq 1) = \frac{\alpha\tau_{k}}{\alpha\tau_{k} + r - 1} \;\forall r\in[1,n_{m,k}], m\in[1,M], k\in[1,K]
+\end{align}
+A posterior sample of the root distribution then is obtained via:
+\begin{align}
+\vec\tau \sim \ddirch(\{m_{k}\}_{k}, \gamma)\quad\text{with } m_{k} =\smallsum_{m}\smallsum_{r} m_{m,k,r}
+\label{eq:hdptau}
+\end{align}
+% TODO: this is the sum over all atoms of all documents. don't the atoms overlap between the m as the idea of HDP? --> they overlap in k
+which updates the probability of the root distribution and consequently the means of the hyperparameters on the second HDP level. Note that $\vec\tau$ has dimension $K+1$ because the mass belonging to $\gamma$ in the Dirichlet sampler is associated with generating a component out of an infinite set of empty components. If a component has lost all its data points, it is merged with the unknown components in the mass associated with $\gamma$.
+
+The simulation of new tables to find $\tau$ is due to \cite{porteous10} and simplifies the direct assignment scheme in \cite{teh_06hdp} that %uses \cite{antoniak74} who 
+showed that in general under CRP the number of tables $u$ for $n$ customers is $p(m_{m,k}|\alpha,n_{m,k}) \propto s(n_{m,k},m_{m,k})(\alpha\tau_{k})^{m}$ where $s(n,m)$ is an unsigned Stirling number of the first kind\footnote{Unsigned Stirling numbers of the first kind describe the number of permutation cycles of size $m$ in a set of $n$ elements. An iterative rule is $s(n + 1, m + 1) = s(n, m) + n s (n, m + 1)$ with $s(n, n) = 1$ and $s(n, m) = 0 \forall u > n$.}\cite{abramowitz_stegun64}.
+
+For completeness, we note that sampling has also been shown effective with the stick-breaking distribution sampled from directly by slice sampling \cite{teh_07ibp} and there are different other published methods \cite{ishwaran_james03}.
+
+
+\begin{figure}[t]
+\begin{center}
+{\fontsize{8pt}{9pt}\selectfont
+\input{\dirx{algo_gibbs-hdp}}
+}
+\end{center}
+\vskip-5mm
+\caption{Gibbs sampling algorithm for the hierarchical Dirichlet process.}
+\label{fig:hdpgibbs}
+\end{figure}
+
+
+\keyhead{Hyperparameter sampling.} Following the approach presented with the HDP \cite{teh_06hdp}, for the precision parameter of the DPs gamma priors may be assumed, introducing hyper-prior parameters $a_{\gamma}, b_{\gamma}$ and $a_{\alpha}, b_{\alpha}$. There are two ways to be pursued for sampling them: \cite{escobar_west95} propose an auxiliary variable method that allows sampling using standard distributions, and \cite{rasmussen00,navarro_06} proposes an adaptive rejection sampler for a non-standard log-concave distribution \cite{gilks_wild92}. 
+
+Using the simpler first approach,  auxiliary variables $u, v$ are introduced for the DP hyperparameter $\gamma$ of the root process that are governed by Bernoulli and beta distributions. The actual parameter is sampled then using the gamma distribution \cite{escobar_west95}:
+\begin{align}
+u &\sim \dbern\Bigg(\frac{T}{T + \gamma}\Bigg)\;, \quad v \sim \dbeta(\gamma + 1, T)\\
+\gamma &\sim \dgamma(a_{\gamma} + K - 1 + u, b_{\gamma} - \log v)
+\label{eq:hdpgamma}
+\end{align}
+where $T = \smallsum_{k} m_{k}$ is the augmented variable of the $\tau$ sampler described in the previous section.\footnote{It is the total number of tables in the CRF that serves as ``count'' of the items to be drawn from the root CRP} Similar to this but with a small modification from \cite{teh_06hdp}, the second-level hyperparameter can be sampled using $u_{m}, v_{m}$ as auxiliary parameters and the ``dimension'' $T$\footnote{Note how the table count $T$ changes its meaning from an actual count in the root DP to a number of components in the document DP.}:
+\begin{align}
+u_{m} &\sim \dbern\Bigg(\frac{n_{m}}{n_{m} + \alpha}\Bigg)\;, \quad v_{m} \sim \dbeta(\alpha + 1, n_{m})\\
+\alpha &\sim \dgamma(a_{\alpha} + T - \smallsum_{m} u_{m}, b_{\alpha} - \smallsum_{m}\log v_{m})
+\label{eq:hdpalpha}
+\end{align}
+
+Finally, the Dirichlet hyperparameter $\beta$ can be estimated using one of the approaches in \cite{minka00,heinrich09ecml}, by using adaptive rejection sampling \cite{gilks_wild92} or slice sampling \cite{wallach08}. Another approach using auxiliary variables similar to the above approach is equally possible and has been derived in a similar setting to Dirichlet hyperparameters in \cite{newman_09}.
+
+\keyhead{Sampling algorithm.} The complete sampling algorithm performs the three different sampler types for the parametric model, the non-parametric prior and the hyperparameters in turn, as shown in Fig. \ref{fig:hdpgibbs}.
+\ifcode
+A simple Java implementation can be reviewed in the Appendix.
+\fi
+
+Note that sampling $\vec\tau$ is triggered by the occurrence of new components in the inner loop, but pruning of empty components may be done still on a corpus-wise schedule for performance reasons. In terms of keeping track of data for a changing number of topics, a simple method is to maintain  lists or stacks of active and inactive topic indices that new components are popped from and empty ones pushed onto for reuse. In a straight-forward implementation, the overhead of dynamic memory handling should be reduced, using a reasonably high upper limit of (reusable) component labels $K_\text{max}$ and working with static array structures of that size, possibly re-instantiating the potentially large rows in $n_{k,t}$ on demand.
+
+
+\section{Conclusion}
+In this note, we have introduced the properties of the Dirichlet process by comparing it to the Dirichlet distribution and derived the hierarchical Dirichlet process. Based on this, we have presented a simple implementation of the HDP that makes use of Teh's ``direct assignment scheme'' and may be seen as an infinite extension of the finite LDA model.
+
+In the future, some investigation may go into the implementational aspects of parallelisms and serial fast sampling, analogous to the finite case of fast sampling LDA \cite{porteous_08} or \cite{yao_09}.
+
+To continue studies on the DP and HDP, the articles  \cite{teh_06hdp,teh_jordan09,neal98,teh10} are recommended and will introduce additional concepts that have been left out here for simplicity.
+
+%\bibliographystyle{mysplncs}
+\bibliographystyle{diss}
+\bibliography{../../mybib/ghbib}
+
+\ifcode
+\appendix
+\section{Source code of IldaGibbs.java}
+The dependencies in packages \texttt{org.knowceans.*} can be found in the \texttt{knowceans-tools} project on SourceForge. Check out from source control for latest versions. The NIPS corpus is included in svmlight format.
+
+\lstset{% general command to set parameter(s)
+basicstyle=\tiny, % print whole listing small
+keywordstyle=\color{black}\bfseries\ttfamily,
+% underlined bold black keywords
+identifierstyle=\color{red}, % nothing happens
+commentstyle=\color{blue}, % white comments
+stringstyle=\ttfamily, % typewriter type for strings
+showstringspaces=false} % no special string spaces
+\lstset{language = Java}
+\begin{lstlisting}[caption={IldaGibbs.java},frame=tlrb]
+package org.knowceans.topics.simple;
+
+import static java.lang.Math.log;
+import static org.knowceans.util.Samplers.randBernoulli;
+import static org.knowceans.util.Samplers.randBeta;
+import static org.knowceans.util.Samplers.randGamma;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import org.knowceans.corpus.NumCorpus;
+import org.knowceans.util.ArrayUtils;
+import org.knowceans.util.CokusRandom;
+import org.knowceans.util.IndexQuickSort;
+import org.knowceans.util.Samplers;
+import org.knowceans.util.StopWatch;
+import org.knowceans.util.Vectors;
+
+/**
+ * LDA Gibbs sampler with nonparametric prior (HDP):
+ * <p>
+ * (m,k | alpha * tau | gamma), k->inf, (k,t | beta)
+ * <p>
+ * using Teh et al. (2006) approach for the direct assignment sampler, with
+ * modular LDA parametric sampler first published by Griffiths (2002) and
+ * explained in Heinrich (2005). For the original LDA paper, see Blei et al.
+ * (2002).
+ * <p>
+ * The general idea is to retain as much as possible of the standard LDA Gibbs
+ * sampler, which is possible by alternatingly sampling the finite case with K +
+ * 1 topics and resampling the topic weights taking into account the current
+ * assignments of data items to topics and pruning or expanding the topic set
+ * accordingly.
+ * <p>
+ * I tried to find the (subjectively) best tradeoff between simplicity and the
+ * JASA paper (Teh et al. 2006). Therefore I have only used the direct
+ * assignment method.
+ * <p>
+ * The implementation uses lists instead of primitive arrays, but for
+ * performance reasons, this may be changed to have a bound Kmax to allocate
+ * fixed-size arrays, similar to a truncated DP.
+ * <p>
+ * Caveats: (1) Performance is not a core criterion, and OOP encapsulation is
+ * ignored for compactness' sake. (2) Code still uses the likelihood function of
+ * LDA, and without the hyperparameter terms.
+ * <p>
+ * LICENSE: GPL3, see: http://www.gnu.org/licenses/gpl-3.0.html
+ * <p>
+ * References:
+ * <p>
+ * D.M. Blei, A. Ng, M.I. Jordan. Latent Dirichlet Allocation. NIPS, 2002
+ * <p>
+ * T. Griffiths. Gibbs sampling in the generative model of Latent Dirichlet
+ * Allocation. TR, 2002, www-psych.stanford.edu/~gruffydd/cogsci02/lda.ps
+ * <p>
+ * G. Heinrich. Parameter estimation for text analysis. TR, 2009,
+ * www.arbylon.net/publications/textest2.pdf
+ * <p>
+ * G. Heinrich. "Infinite LDA" -- implementing the HDP with minimum code 
+ * complexity. TN2011/1, www.arbylon.net/publications/ilda.pdf
+ * <p>
+ * Y.W. Teh, M.I. Jordan, M.J. Beal, D.M. Blei. Hierarchical Dirichlet
+ * Processes. JASA, 101:1566-1581, 2006
+ * 
+ * @author (c) 2008-2011 Gregor Heinrich, gregor :: arbylon : net
+ * @version 0.9
+ */
+public class IldaGibbs {
+
+    /**
+     * @param args
+     */
+    public static void main(String[] args) {
+
+        int niter = 1000, niterq = 10;
+        // load the NIPS0-12 corpus
+        String filebase = "nips/nips";
+        NumCorpus corpus = new NumCorpus(filebase + ".corpus");
+        Random rand = new CokusRandom(56567651);
+        // corpus.reduce(100, rand);
+        corpus.split(10, 2, rand);
+        NumCorpus train = (NumCorpus) corpus.getTrainCorpus();
+        NumCorpus test = (NumCorpus) corpus.getTestCorpus();
+        int[][] w = train.getDocWords(rand);
+        int[][] wq = test.getDocWords(rand);
+        int K0 = 0;
+        int V = corpus.getNumTerms();
+        double alpha = 1.;
+        // beta = 1 --> K = 12,.5-->16, .1-->26@200, 75@500, 115@645 (beta should be larger),
+        // 
+        double beta = .1;
+        double gamma = 1.5;
+
+        // run sampler
+        IldaGibbs gs = new IldaGibbs(w, wq, K0, V, alpha, beta, gamma, rand);
+        gs.init();
+        System.out.println("initialised");
+        System.out.println(gs);
+
+        // initial test
+        gs.initq();
+        gs.runq(niterq);
+        System.out.println("perplexity = " + gs.ppx());
+
+        StopWatch.start();
+        System.out.println("starting Gibbs sampler with " + niter
+                + " iterations");
+
+        gs.run(niter);
+        System.out.println(StopWatch.format(StopWatch.stop()));
+
+        // test
+        gs.initq();
+        gs.runq(niterq);
+        System.out.println("perplexity = " + gs.ppx());
+        System.out.println(gs);
+
+        gs.packTopics();
+
+        System.out.println("finished");
+        System.out.println(gs);
+
+    } // main
+
+    private int[][] w;
+    private int[][] wq;
+    /**
+     * inactive components: index = index in count arrays, element = value in z.
+     * Filled on component removal.
+     */
+    private List<Integer> kgaps;
+    /**
+     * active components: value = value in z and count arrays, which should
+     * always match. This array is never removed elements from but inactive
+     * elements are set to -1. This allows to reuse components (gaps) and to
+     * keep the indices of z and counts identical.
+     */
+    private List<Integer> kactive;
+    private List<Integer>[] nmk;
+    private int[][] nmkq;
+    private List<int[]> nkt;
+    private List<Integer> nk;
+    private double[][] phi;
+    private int[][] z;
+    private int[][] zq;
+
+    private double[] pp;
+    /**
+     * step to increase the sampling array
+     */
+    public final int ppstep = 10;
+    /**
+     * precision of the 2nd-level DP
+     */
+    private double alpha;
+    /**
+     * mean of the 2nd-level DP = sample from 1st-level DP
+     */
+    private ArrayList<Double> tau;
+    /**
+     * parameter of root base measure (= component Dirichlet)
+     */
+    private double beta;
+    /**
+     * precision of root DP
+     */
+    private double gamma;
+
+    // hyperparameters for DP and Dirichlet samplers
+    // Teh+06: Docs: (1, 1), M1-3: (0.1, 0.1); HMM: (1, 1)
+    double aalpha = 5;
+    double balpha = 0.1;
+    double abeta = 0.1;
+    double bbeta = 0.1;
+    // Teh+06: Docs: (1, 0.1), M1-3: (5, 0.1), HMM: (1, 1)
+    double agamma = 5;
+    double bgamma = 0.1;
+    // number of samples for parameter samplers
+    int R = 10;
+
+    /**
+     * total number of tables
+     */
+    private double T;
+
+    private Random rand;
+    private int iter;
+    /**
+     * current number of non-empty components
+     */
+    private int K;
+    private int M;
+    private int Mq;
+    private int Wq;
+    private int V;
+    private boolean inited = false;
+    private boolean fixedK = false;
+    private boolean fixedHyper = false;
+
+    /**
+     * parametrise gibbs sampler
+     * 
+     * @param w
+     *            word tokens
+     * @param wq
+     *            word tokens (testing)
+     * @param K
+     *            initial number of topics: may be 0 if gamma > 0.
+     * @param V
+     *            number of terms
+     * @param alpha
+     *            node A precision (document DP)
+     * @param gamma
+     *            node A precision (root DP), 0 for fixed K: plain LDA.
+     * @param beta
+     *            node B hyperparam
+     * @param rand
+     *            random number generator
+     */
+    public IldaGibbs(int[][] w, int[][] wq, int K, int V, double alpha,
+            double beta, double gamma, Random rand) {
+        // assign
+        this.w = w;
+        this.wq = wq;
+        // start with 0 or more topics
+        this.K = K;
+        this.alpha = alpha;
+        this.beta = beta;
+        this.gamma = gamma;
+        if (gamma == 0) {
+            this.fixedK = true;
+        }
+        this.M = w.length;
+        this.Mq = wq.length;
+        this.V = V;
+        this.rand = rand;
+    }
+
+    /**
+     * initialise Markov chain
+     */
+    @SuppressWarnings("unchecked")
+    public void init() {
+        // allocate
+        nmk = new ArrayList[M];
+        nkt = new ArrayList<int[]>();
+        nk = new ArrayList<Integer>();
+        z = new int[M][];
+        for (int m = 0; m < M; m++) {
+            nmk[m] = new ArrayList<Integer>();
+            for (int k = 0; k < K; k++) {
+                nmk[m].add(0);
+            }
+            z[m] = new int[w[m].length];
+        }
+        // indexing lists
+        kactive = new ArrayList<Integer>();
+        kgaps = new ArrayList<Integer>();
+        // create mean weights
+        tau = new ArrayList<Double>();
+        for (int k = 0; k < K; k++) {
+            kactive.add(k);
+            nkt.add(new int[V]);
+            nk.add(0);
+            // set to value for fixed K
+            tau.add(1. / K);
+        }
+        // tau has one dimension more
+        tau.add(1. / K);
+        pp = new double[K + ppstep];
+        // initialise (run without decrements because z[*][*] = -1)
+        run(1);
+        if (!fixedK) {
+            updateTau();
+        }
+        inited = true;
+    }
+
+    /**
+     * initialise Markov chain for querying
+     */
+    public void initq() {
+        // compute parameters
+        int Kg = K + kgaps.size();
+        phi = new double[Kg][V];
+        for (int kk = 0; kk < K; kk++) {
+            int k = kactive.get(kk);
+            for (int t = 0; t < V; t++) {
+                phi[k][t] = (nkt.get(k)[t] + beta) / (nk.get(k) + V * beta);
+            }
+        }
+        // allocate
+        nmkq = new int[Mq][Kg];
+        zq = new int[Mq][];
+        Wq = 0;
+        // initialise
+        for (int m = 0; m < Mq; m++) {
+            zq[m] = new int[wq[m].length];
+            for (int n = 0; n < wq[m].length; n++) {
+                int k = rand.nextInt(K);
+                zq[m][n] = k;
+                nmkq[m][k]++;
+                Wq++;
+            }
+        }
+    }
+
+    /**
+     * run Gibbs sampler
+     * 
+     * @param niter
+     *            number of Gibbs iterations
+     */
+    public void run(int niter) {
+
+        for (iter = 0; iter < niter; iter++) {
+            System.out.println(iter);
+            System.out.println(this);
+            for (int m = 0; m < M; m++) {
+                for (int n = 0; n < w[m].length; n++) {
+                    // sampling z
+                    int k, kold = -1;
+                    int t = w[m][n];
+                    if (inited) {
+                        k = z[m][n];
+                        // decrement
+                        nmk[m].set(k, nmk[m].get(k) - 1);
+                        nkt.get(k)[t]--;
+                        nk.set(k, nk.get(k) - 1);
+                        kold = k;
+                    }
+                    // compute weights
+                    double psum = 0;
+                    // (37)
+                    for (int kk = 0; kk < K; kk++) {
+                        k = kactive.get(kk);
+                        pp[kk] = (nmk[m].get(k) + alpha * tau.get(k)) * //
+                                (nkt.get(k)[t] + beta) / (nk.get(k) + V * beta);
+                        psum += pp[kk];
+                    }
+                    // likelihood of new component
+                    if (!fixedK) {
+                        pp[K] = alpha * tau.get(K) / V;
+                        psum += pp[K];
+                    }
+                    double u = rand.nextDouble();
+                    u *= psum;
+                    psum = 0;
+                    int kk = 0;
+                    for (; kk < K + 1; kk++) {
+                        psum += pp[kk];
+                        if (u <= psum) {
+                            break;
+                        }
+                    }
+                    // reassign and increment
+                    if (kk < K) {
+                        k = kactive.get(kk);
+                        z[m][n] = k;
+                        nmk[m].set(k, nmk[m].get(k) + 1);
+                        nkt.get(k)[t]++;
+                        nk.set(k, nk.get(k) + 1);
+                    } else {
+                        assert (!fixedK);
+                        z[m][n] = spawnTopic(m, t);
+                        updateTau();
+                        System.out.println("K = " + K);
+                    }
+                    // empty topic?
+                    if (inited && nk.get(kold) == 0) {
+                        // remove the object not the index
+                        kactive.remove((Integer) kold);
+                        kgaps.add(kold);
+                        assert (Vectors.sum(nkt.get(kold)) == 0
+                                && nk.get(kold) == 0 && nmk[m].get(kold) == 0);
+                        K--;
+                        System.out.println("K = " + K);
+                        updateTau();
+                    }
+                } // n
+            } // m
+            if (!fixedK) {
+                updateTau();
+            }
+            if (iter > 10 && !fixedHyper) {
+                updateHyper();
+            }
+        } // i
+    }
+
+    /**
+     * query Gibbs sampler. This assumes the standard LDA model as we know the
+     * dimensionality from the training set, therefore topics need to be pruned.
+     * 
+     * @param niter
+     *            number of Gibbs iterations
+     */
+    public void runq(int niter) {
+        for (int qiter = 0; qiter < niter; qiter++) {
+            for (int m = 0; m < nmkq.length; m++) {
+                for (int n = 0; n < wq[m].length; n++) {
+                    // decrement
+                    int k = zq[m][n];
+                    int t = wq[m][n];
+                    nmkq[m][k]--;
+                    // compute weights
+                    double psum = 0;
+                    for (int kk = 0; kk < K; kk++) {
+                        pp[kk] = (nmkq[m][kk] + alpha) * phi[kk][t];
+                        psum += pp[kk];
+                    }
+                    // sample
+                    double u = rand.nextDouble() * psum;
+                    psum = 0;
+                    int kk = 0;
+                    for (; kk < K; kk++) {
+                        psum += pp[kk];
+                        if (u <= psum) {
+                            break;
+                        }
+                    }
+                    // reassign and increment
+                    zq[m][n] = kk;
+                    nmkq[m][kk]++;
+                } // n
+            } // m
+        } // i
+    }
+
+    /**
+     * adds a topic to the list of active topics, either by reusing an existing
+     * inactive index (gap) or increasing the count arrays. NB: Within this
+     * method, the state is inconsistent.
+     * 
+     * @param m
+     *            current document
+     * @param t
+     *            current term
+     * @return index of topic spawned
+     */
+    private int spawnTopic(int m, int t) {
+        int k;
+        if (kgaps.size() > 0) {
+            // reuse gap
+            k = kgaps.remove(kgaps.size() - 1);
+            kactive.add(k);
+            nmk[m].set(k, 1);
+            nkt.get(k)[t] = 1;
+            nk.set(k, 1);
+        } else {
+            // add element to count arrays
+            k = K;
+            for (int i = 0; i < M; i++) {
+                nmk[i].add(0);
+            }
+            kactive.add(K);
+            nmk[m].set(K, 1);
+            nkt.add(new int[V]);
+            nkt.get(K)[t] = 1;
+            nk.add(1);
+            tau.add(0.);
+        }
+        K++;
+        if (pp.length <= K) {
+            pp = new double[K + ppstep];
+        }
+        return k;
+    }
+
+    /**
+     * reorders topics such that no gaps exist in the count arrays and topics
+     * are ordered with their counts descending. Removes any gap dimensions.
+     */
+    public void packTopics() {
+        // sort topics by size
+        int[] knew2k = IndexQuickSort.sort(nk);
+        IndexQuickSort.reverse(knew2k);
+        // reorder and weed out empty count arrays
+        IndexQuickSort.reorder(nk, knew2k);
+        IndexQuickSort.reorder(nkt, knew2k);
+        for (int i = 0; i < kgaps.size(); i++) {
+            nk.remove(nk.size() - 1);
+            nkt.remove(nkt.size() - 1);
+        }
+        for (int m = 0; m < M; m++) {
+            IndexQuickSort.reorder(nmk[m], knew2k);
+            for (int i = 0; i < kgaps.size(); i++) {
+                nmk[m].remove(nmk[m].size() - 1);
+            }
+        }
+        // any new topics will be appended
+        kgaps.clear();
+        int[] k2knew = IndexQuickSort.inverse(knew2k);
+        // rewrite topic labels
+        for (int i = 0; i < K; i++) {
+            kactive.set(i, k2knew[kactive.get(i)]);
+        }
+        for (int m = 0; m < M; m++) {
+            for (int n = 0; n < w[m].length; n++) {
+                z[m][n] = k2knew[z[m][n]];
+            }
+        }
+    }
+
+    /**
+     * prune topics and update tau, the root DP mixture weights.
+     */
+    private void updateTau() {
+        // (40) sample mk
+        double[] mk = new double[K + 1];
+        // TODO: average multi-sample?
+        for (int kk = 0; kk < K; kk++) {
+            int k = kactive.get(kk);
+            for (int m = 0; m < M; m++) {
+                if (nmk[m].get(k) > 1) {
+                    // number of tables a CRP(alpha tau) produces for nmk items
+                    mk[kk] += Samplers.randAntoniak(alpha * tau.get(k), //
+                        nmk[m].get(k));
+                } else {
+                    mk[kk] += nmk[m].get(k);
+                }
+            }
+        }
+        // number of tables
+        T = Vectors.sum(mk);
+        mk[K] = gamma;
+        // (36) sample tau
+        double[] tt = Samplers.randDir(mk);
+        for (int kk = 0; kk < K; kk++) {
+            int k = kactive.get(kk);
+            tau.set(k, tt[kk]);
+        }
+        tau.set(K, tt[K]);
+    }
+
+    /**
+     * update scalar DP hyperparameters alpha, gamma and Dirichlet
+     * hyperparameter beta. Assumes that T is updated (by updateTau).
+     */
+    private void updateHyper() {
+        for (int r = 0; r < R; r++) {
+            // gamma: root level (Escobar+West95) with n = T
+            // (14)
+            double eta = randBeta(gamma + 1, T);
+            double bloge = bgamma - log(eta);
+            // (13')
+            double pie = 1. / (1. - (T * bloge / (gamma + K - 1)));
+            // (13)
+            int u = randBernoulli(pie);
+            gamma = randGamma(agamma + K - 1 + u, 1. / bloge);
+
+            // alpha: document level (Teh+06)
+            double qs = 0;
+            double qw = 0;
+            for (int m = 0; m < M; m++) {
+                // (49) (corrected)
+                qs += randBernoulli(w[m].length / (w[m].length + alpha));
+                // (48)
+                qw += log(randBeta(alpha + 1, w[m].length));
+            }
+            // (47)
+            alpha = randGamma(aalpha + T - qs, 1. / (balpha - qw));
+        }
+        int[] ak = (int[]) ArrayUtils.asPrimitiveArray(nk);
+        int[][] akt = new int[K][V];
+        for (int k = 0; k < K; k++) {
+            akt[k] = nkt.get(k);
+        }
+        // beta = DirichletEstimation.estimateAlphaMap(//
+        // akt, ak, beta, abeta, bbeta);
+    }
+
+    /**
+     * @return the perplexity of the last query sample.
+     */
+    public double ppx() {
+        // TODO: this uses LDA's perplexity --> add hyperparameters and DP stuff
+        double loglik = 0;
+        // compute thetaq
+        double[][] thetaq = new double[Mq][K];
+        for (int m = 0; m < Mq; m++) {
+            for (int k = 0; k < K; k++) {
+                thetaq[m][k] = (nmkq[m][k] + alpha)
+                        / (wq[m].length + K * alpha);
+            }
+        }
+        // compute ppx
+        for (int m = 0; m < Mq; m++) {
+            for (int n = 0; n < wq[m].length; n++) {
+                double sum = 0;
+                for (int k = 0; k < K; k++) {
+                    sum += thetaq[m][k] * phi[k][wq[m][n]];
+                }
+                loglik += Math.log(sum);
+            }
+        }
+        return Math.exp(-loglik / Wq);
+    }
+
+    /**
+     * assemble a string of overview information.
+     */
+    @Override
+    public String toString() {
+        return String.format("ILDA: M = %d, K = %d, V = %d, "
+                + "alpha = %2.5f, beta = %2.5f, gamma = %2.5f", //
+            M, K, V, alpha, beta, gamma);
+    }
+}
+\end{lstlisting}
+\fi
+
+\end{document}

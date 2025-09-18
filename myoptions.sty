@@ -1,0 +1,417 @@
+%\usepackage[draft]{graphicx}
+%\usepackage[dvips]{graphicx}
+
+\usepackage{graphicx}
+\usepackage{epsfig}
+\usepackage{subfigure}
+
+\usepackage{pstricks}
+\usepackage{fixmath}
+\usepackage{ifthen}
+
+
+%%%%%%% options %%%%%%%%
+% set keyheads or subsections?
+\newif\ifkeysubflag
+\DeclareOption{keysub}{%
+\global\keysubflagtrue
+}
+\DeclareOption{nokeysub}{
+\global\keysubflagfalse}
+% defaults:
+%\ExecuteOptions{keysub} 
+\ProcessOptions\relax 
+%%%%% end options %%%%%%
+
+% for texlive 2010
+\def\dontprintsemicolon{\DontPrintSemicolon}
+
+
+%% Generating eps from ppt: 
+%% (1) print to file with Generic Postscript Printer (options: Handouts, 1 slide per page, 
+%%     scale to fit paper, don’t frame slides, don’t include comments; in preview options: no page number, 
+%%     no header/footer)?
+%% (2) convert prn to eps using perl ps2eps.pl –c –f <prnfile> <epsfile>
+%%     adjust bounding box if necessary: import to ghostview and export as eps (check "autom. adjust. bb")
+
+%% to use graphics from jpicedt and other postscript-based:
+%% pdflatex: use "eps2pdf --enlarge 1" to avoid croping right side of images
+%% dvipdfm: problems with hyperref
+%% latex->ps->pdf: yields correct graphic output and hyperrefs
+
+%% dvi/ps profile: 'convert to eps (large), use draft option in graphics/graphicx
+%% alternative: jpeg2ps just wraps jpeg code
+%% pdflatex profile: if necessary use ebb to create bounding boxes or
+
+\usepackage{rotating}
+\usepackage{url}
+% 20150827 not needed (any more?)
+%\usepackage{vector}
+
+\if backrefs
+%\usepackage[backref=page]{hyperref}
+% section (hyperref option leads to duplicates, thus backref package)
+% -->replaced by biblatex
+%\usepackage[backref=section]{hyperref}
+\usepackage[backref=section]{hyperref}
+% avoid backref duplicates for section headings (then wrong # of total citations)
+\newcommand*{\backrefxxxdupe}[3]{#2} 
+% FIXME: dedup does not always work
+% FIXME: also footnote instead of section numbers if citations are in footnotes
+\renewcommand*{\backref}[1]{}% for backref < 1.33 necessary 
+\renewcommand*{\backrefalt}[4]{% 
+\ifcase #1 % 
+No citations.% 
+\or 
+%% FIXME: includes duplicates !!
+Cited in Section #2.% 
+%Cited on page #2.% 
+\else 
+Cited in #1 sections: #2.% 
+%Cited on #1 pages: #2.
+\fi 
+} 
+%
+%%% >= v1.33: The list of distinct entries can be further refined:
+%\newcommand*{\backrefentrycount}[2]{%
+%  % #1: the original backref entry
+%  % #2: the count of citations of this entry,
+%  %     in case of duplicates greater than one
+%  #1%
+%  \ifnum#2>1 %
+%    ~(#2)%
+%  \fi
+%}
+\else
+\usepackage{hyperref}
+\fi%backrefs
+
+
+\if 0
+%%% Doc: ftp://tug.ctan.org/pub/tex-archive/macros/latex/contrib/hyperref/doc/manual.pdf
+\hypersetup{
+   % Farben fuer die Links
+   colorlinks=true,         % Links erhalten Farben statt Kaeten
+   urlcolor=pdfurlcolor,    % \href{...}{...} external (URL)
+   filecolor=pdffilecolor,  % \href{...} local file
+   linkcolor=pdflinkcolor,  %\ref{...} and \pageref{...}
+   % Links
+   raiselinks=true,			 % calculate real height of the link
+   breaklinks,              % Links berstehen Zeilenumbruch
+   backref=page,            % Backlinks im Literaturverzeichnis (section, slide, page, none)
+   pagebackref=true,        % Backlinks im Literaturverzeichnis mit Seitenangabe
+   verbose,
+   hyperindex=true,         % backlinkex index
+   linktocpage=true,        % Inhaltsverzeichnis verlinkt Seiten
+   hyperfootnotes=false,     % Keine Links auf Fussnoten
+   % Bookmarks
+   bookmarks=true,          % Erzeugung von Bookmarks fuer PDF-Viewer
+   bookmarksopenlevel=1,    % Gliederungstiefe der Bookmarks
+   bookmarksopen=true,      % Expandierte Untermenues in Bookmarks
+   bookmarksnumbered=true,  % Nummerierung der Bookmarks
+   bookmarkstype=toc,       % Art der Verzeichnisses
+   % Anchors
+   plainpages=false,        % Anchors even on plain pages ?
+   pageanchor=true,         % Pages are linkable
+   % PDF Informationen
+   pdftitle={},             % Titel
+   pdfauthor={},            % Autor
+   pdfcreator={LaTeX, hyperref, KOMA-Script}, % Ersteller
+   %pdfproducer={pdfeTeX 1.10b-2.1} %Produzent
+   pdfstartview=FitH,       % Dokument wird Fit Width geaefnet
+   pdfpagemode=UseOutlines, % Bookmarks im Viewer anzeigen
+   pdfpagelabels=true,      % set PDF page labels
+}
+\fi
+
+
+\usepackage{amssymb}
+\usepackage{amsmath}
+%\usepackage{amsthm}
+
+% times fonts
+\usepackage{txfonts}
+\typeout{ ******************** }
+
+
+
+% greek uppercase letters in italics
+\DeclareMathSymbol{\Gamma}{\mathalpha}{letters}{"00}
+\DeclareMathSymbol{\Delta}{\mathalpha}{letters}{"01}
+\DeclareMathSymbol{\Theta}{\mathalpha}{letters}{"02}
+\DeclareMathSymbol{\Lambda}{\mathalpha}{letters}{"03}
+\DeclareMathSymbol{\Xi}{\mathalpha}{letters}{"04}
+\DeclareMathSymbol{\Pi}{\mathalpha}{letters}{"05}
+\DeclareMathSymbol{\Sigma}{\mathalpha}{letters}{"06}
+\DeclareMathSymbol{\Upsilon}{\mathalpha}{letters}{"07}
+\DeclareMathSymbol{\Phi}{\mathalpha}{letters}{"08}
+\DeclareMathSymbol{\Psi}{\mathalpha}{letters}{"09}
+\DeclareMathSymbol{\Omega}{\mathalpha}{letters}{"0A}
+% want to use var symbols per default but also original theta for parameters
+\DeclareMathSymbol{\ttheta}{\mathalpha}{letters}{"12}
+
+
+\renewcommand{\epsilon}{\varepsilon}
+\renewcommand{\theta}{\vartheta}
+\renewcommand{\phi}{\varphi}
+\renewcommand{\rho}{\varrho}
+\renewcommand{\kappa}{\varkappa}
+
+
+% mathcal: substitute ugly txfonts face with scaled CM default
+\DeclareFontFamily{OMS}{cmsy}{}
+\DeclareFontShape{OMS}{cmsy}{m}{n}{<-> s * [0.96] cmsy10}{}
+\DeclareMathAlphabet{\mathcal}{OMS}{cmsy}{m}{n} 
+
+% use nicer blackboard font from mathpazo
+\let\mathbb\relax
+\DeclareMathAlphabet\PazoBB{U}{fplmbb}{m}{n}
+\newcommand{\mathbb}{\PazoBB}
+
+
+
+%\usepackage{mathpazo}
+
+%\usepackage{algorithm}
+%\usepackage{algorithmic}
+
+% this is for algorithm2e to run in non-standard classes 
+% like acm sig-alternate
+\makeatletter
+\newif\if@restonecol
+\makeatother
+\let\algorithm\relax
+\let\endalgorithm\relax
+%\usepackage[figure,lined,longend]{algorithm2e}
+%\usepackage[vlined,boxed,linesnumbered,commentsnumbered]
+\usepackage[vlined,boxed]{algorithm2e}
+\algomargin5mm
+%\usepackage[vlined]{algorithm2e}
+
+\newcommand{\ddirch}{\mathrm{Dir}}
+\newcommand{\ddp}{\mathrm{DP}}
+\newcommand{\dstick}{\mathrm{SBP}}
+\newcommand{\dcrp}{\mathrm{CRP}}
+\newcommand{\dmulti}{\mathrm{Mult}}
+\newcommand{\dpoiss}{\mathrm{Poiss}}
+\newcommand{\dbeta}{\mathrm{Beta}}
+\newcommand{\dbern}{\mathrm{Bern}}
+\newcommand{\dbin}{\mathrm{Binom}}
+\newcommand{\fgamma}{\mathrm{\Gamma}}
+\newcommand{\fdigamma}{\mathrm{\Psi}}
+\newcommand{\fbeta}{\mathrm{B}}
+\newcommand{\fdelta}{\mathrm{\Delta}}
+\newcommand{\dnorm}{\mathcal{N}}
+\newcommand{\duni}{\mathcal{U}}
+
+
+
+\newcommand{\rell}[2]{{\emph{#1}$(#2)$}}
+\newcommand{\distance}[2]{D\{#1$\;||$\;#2\}}
+
+
+
+\newcommand{\nbot}{\bot\!\!\!\!\!\,/}
+%alt: independent: \perp\!\!\!\perp
+\newcommand\independent{\protect\mathpalette{\protect\independenT}{\!\!\perp\!\!}}
+%\def\independenT#1#2{\mathrel{\rlap{$#1#2$}\mkern2mu{#1#2}}}
+\def\independenT#1#2{\mathrel{\rlap{$#1#2$}\mkern2mu{#1#2}}}
+\newcommand{\dependent}{\,\independent\mkern-15.5mu\diagup\,}
+%\newcommand{\eq}{\!=\!}
+\newcommand{\eq}{\text{=}}
+%\newcommand\pplus{\mkern-4mu+\mkern-5mu+}
+%\newcommand\mminus{\mkern-4mu-\mkern-5mu-}
+\newcommand\pplus{+\mkern-5mu\eq\mkern3mu 1}
+\newcommand\mminus{-\mkern-5mu\eq\mkern3mu 1}
+
+\renewcommand{\Pr}{\mbox{$\mathsf P$}}
+%\newcommand{\Ex}[1]{\mbox{$\mathsf E$}\{#1\}}
+\newcommand{\Ex}[1]{\mbox{$\left\langle#1\right\rangle$}}
+%\newcommand{\Exx}[2]{\mbox{$\mathsf E_{#1}$}\{#2\}}
+\newcommand{\Exx}[2]{\mbox{$\left\langle#2\right\rangle_{#1}$}}
+
+\newcommand{\smallmathEx}[1]{\normalsize\langle#1\normalsize\rangle}
+\newcommand{\smallEx}[1]{\mbox{$\big\langle#1\big\rangle$}}
+\newcommand{\smallExx}[2]{\mbox{$\big\langle#2\big\rangle_{#1}$}}
+
+%\usepackage{mathabx}
+%\newcommand\llgxx\ldbrack
+%\newcommand\rrgxx\rdbrack
+%\newcommand\llgxx\llbracket
+%\newcommand\rrgxx\rrbracket
+\newcommand\llgxx\llbracket
+\newcommand\rrgxx\rrbracket
+
+%\newcommand{\Gx}[1]{\mbox{$\mathsf G$}\{#1\}}
+\newcommand{\Gx}[1]{\mbox{$\left\llgxx#1\right\rrgxx$}}
+%\newcommand{\Gxx}[2]{\mbox{$\mathsf G_{#1}$}\{#2\}}
+\newcommand{\Gxx}[2]{\mbox{$\left\llgxx#2\right\rrgxx_{#1}$}}
+\newcommand{\smallGx}[1]{\mbox{$\big\llgxx#1\big\rrgxx$}}
+\newcommand{\smallGxx}[2]{\mbox{$\big\llgxx#2\big\rrgxx_{#1}$}}
+
+%\newcommand{\Var}[1]{\mbox{$\mathsf V$}\{#1\}}
+\newcommand{\Var}[1]{\mathrm{Var}\{#1\}}
+\newcommand{\Varx}[2]{\mbox{$\mathsf V_{#1}$}\{#2\}}
+\newcommand{\argmax}[1]{\underset{#1}{\mathrm{argmax}}}
+\newcommand{\D}{\mbox{$\,\mathrm d$}}
+\newcommand{\eqexplain}[1]{\Big\vert\;  \mbox{\scriptsize{$#1$}}}
+
+\usepackage{ushort}
+\renewcommand{\Vec}[1]{\ushort{#1}}
+%\newcommand{\eqexplain}[1]{\rightsquigarrow\;  \mbox{\scriptsize{$#1$}}}
+%\newcommand\tfield[1]{\ushortd{#1}}
+\newcommand\tfield[1]{\ushort{#1}}
+%\newcommand\tfield[1]{{#1}^{H}}
+
+\newcommand\parents{\upuparrows}
+\newcommand\children{\downdownarrows}
+%\newcommand\ancestors[2]{#1^{\;#2}_{\parents}}
+%\newcommand\descendants[2]{#1^{\;#2}_{\children}}
+\newcommand\ancestors[2]{#1^{\;#2}_{\text{A}}}
+\newcommand\descendants[2]{#1^{\;#2}_{\text{D}}}
+
+
+
+\newcommand\dgamma{\mathrm{Gam}}
+\newcommand\dgem{\mathrm{GEM}}
+
+%\newcommand\sans{\neg}
+%\newcommand\sans{-}
+\newcommand{\sans}[1]{{\neg #1}}
+
+
+\newlength\keyheadvspace
+\keyheadvspace.2cm
+\newcommand\keyhead[1]{\addvspace{\keyheadvspace}\noindent\textbf{#1}\relax}
+
+% running keyhead (with dot as default delim)
+\newcommand\keyheadd[2][.] {
+\ifkeysubflag {%
+\subsection{#2}
+\ifthenelse{\equal{:}{#1}\OR\equal{.}{#1}}{%
+% Colon or dot means, no repeating of heading necessary
+}{%
+% Empty option means start of sentence, which needs repetition
+#2%
+}}%
+\else%keysubflag
+\addvspace{\keyheadvspace}\noindent\textbf{#2#1}%
+\fi%keysubflag
+\relax}
+
+\newcommand{\BIGOP}[1]{\mathop{\mathchoice%
+{\raise-0.22em\hbox{\huge $#1$}}%
+{\raise-0.05em\hbox{\Large $#1$}}{\hbox{\large $#1$}}{#1}}}
+\newcommand{\bigtimes}{\BIGOP{\times}}
+% nur fuer Bigboxplus andere Korrekturen
+\newcommand{\BIGboxplus}{\mathop{\mathchoice%
+{\raise-0.35em\hbox{\huge $\boxplus$}}%
+{\raise-0.15em\hbox{\Large $\boxplus$}}{\hbox{\large $\boxplus$}}{\boxplus}}}
+
+\newcommand{\ddirmult}[2]{
+	\left\{
+	\begin{array}{c} 
+	\!\!#1\!\! \\
+	\!\!#2\!\!
+	\end{array}
+	\right\}
+	}
+\newcommand{\ddirmultsmall}[2]{
+	\small{\Big\{ 
+	\begin{array}{c} 
+	\!\!#1\!\! \\ 
+	\!\!#2\!\!
+	\end{array}
+	\Big\}}
+}
+
+% dirichlet observation counts
+%\newcommand{\nmk}[2]{n_{#1}^{(#2)}}
+%\newcommand{\nms}[1]{n_{#1}}
+%\newcommand{\nmksans}[3]{n_{#1}^{(#2)\sans{#3}}}
+%\newcommand{\nmssans}[2]{n_{#1}^\sans{#2}}
+
+
+\newcommand{\nmk}[2]{n_{#1,#2}}
+\newcommand{\nms}[1]{n_{#1}}
+\newcommand{\nmksans}[3]{n_{#1,#2}^\sans{#3}}
+\newcommand{\nmssans}[2]{n_{#1}^\sans{#2}}
+
+\newcommand{\pav}[1]{\uparrow\!\!#1}
+
+\newcommand{\vecnk}[1]{\vec n_{#1}}
+\newcommand{\vecnksans}[2]{\vec n_{#1}^{\sans #2}}
+
+\newcommand{\fdigdiff}[2]{
+%\left(\fdigamma(#1_{#2}) - \fdigamma({\textstyle\sum_#2} \xi_{#2})\right)
+{%\mathrm
+%\Lambda
+\mu_{#2}(#1)}
+}
+
+\newcommand{\transp}{\top}
+\newcommand{\iseq}{\stackrel{_{?}}{=}}
+\newcommand{\musteq}{\stackrel{_{!}}{=}}
+
+\newcommand{\smallsum}{{\textstyle \sum}}
+\newcommand{\smallprod}{{\textstyle \prod}}
+
+% mixture network structure
+%\newcommand{\mixedge}[2]{\underset{^{#2}}{\stackrel{#1}{\xrightarrow{\hspace*{.8cm}}}}}
+\newcommand{\mixedge}[3][0]{\xrightarrow[\;\mkern#1mu^{#3}\mkern#1mu\;]{\;\mkern#1mu{#2}\mkern#1mu\;}}
+% explicit padding (left, right)
+\newcommand{\mixedgex}[4]{\xrightarrow[\;\mkern#1mu^{#4}\mkern#2mu\;]{\;\mkern#1mu{#3}\mkern#2mu\;}}
+% explicit padding (left upper, right upper, left lower, right lower), white/invisible arrow
+\newcommand{\mixedgexw}[6]{{\color{white}\xrightarrow[\;\mkern#3mu^{{\color{black}#6}}\mkern#4mu\;]{\;\mkern#1mu{{\color{black}#5}}\mkern#2mu\;}}}
+%\newcommand{\mixedgesw}[3][0]{\xrightarrow[\;\mkern#1mu^{#3}\mkern#1mu\;]{\;\mkern#1mu{#2}\mkern#1mu\;}\!\!\!\!\!\!\circ\;\;}
+\newcommand{\mixnoden}{(\cdot|\cdot)}
+\newcommand{\mixnode}[2]{(#1\,|\,#2)}
+\newcommand{\mixnodex}[3]{\underset{^{#3}}{(#1\,|\,#2)}}
+\newcommand{\mixnodexx}[4]{\underset{^{#4}}{\mixnodex{#1}{#2}{#3}}}
+\newcommand{\mixnodeobs}[1]{(#1)}
+\newcommand{\mixnodexobs}[2]{\underset{^{#2}}{(#1)}}
+\newcommand{\mixref}[1]{\;\text{\framebox{{\tiny #1}}}\;}
+%\newcommand{\mixbox}[2][lightgray]{\;\color{#1}%
+\newcommand{\mixbox}[2][red]{\;\color{#1}%
+\framebox{\color{black}$#2$}\;\color{black}%
+}
+\newcommand{\mixrd}[1]{\begin{rotate}{-45}#1\end{rotate}}
+\newcommand{\mixru}[1]{\begin{rotate}{45}#1\end{rotate}}
+\newcommand{\mixd}[1]{\begin{rotate}{-90}#1\end{rotate}}
+\newcommand{\mixu}[1]{\begin{rotate}{90}#1\end{rotate}}
+\newcommand{\mixrot}[2]{\begin{rotate}{#2}#1\end{rotate}}
+
+% better readability
+\newcommand{\mix}[2]{q(#1, #2)}
+\newcommand{\mixx}[3]{q(#1, #2\,|\,#3)}
+% correct conditional distribution
+%\newcommand{\mix}[2]{q(#2\,|\,#1)}
+%\newcommand{\mixx}[3]{q(#2\,|\,#1, #3)}
+
+
+
+%\newcommand{\nodetype}[1]{{\color{lightgray}{\text{(#1)}}}}
+\newcommand{\nodetype}[1]{{\color{red}{\text{#1}}}}
+
+% reference equations
+\newcommand{\req}[1]{(\ref{eq:#1})}
+%\newcommand{\req}[1]{Eq. \ref{eq:#1}}
+
+\newcommand\model{\mathcal M}
+
+% fraction over two lines
+\newcommand\fraccont{\!\!\!\!\varparallelinv}
+\newcommand\contfrac{\varparallelinv\!\!\!\!}
+% arguments p1, p2, q1, q2, extra alignment, optional newline sequence
+\newcommand\twolinefrac[6][\notag\\&\quad]{
+\frac{#2\quad}{#4\quad}
+\fraccont#1#6\contfrac
+\frac{\quad#3}{\quad#5}
+}
+
+
+%\newcommand{\nmk}[2]{[#1,#2]}
+%\newcommand{\nms}[1]{[#1]}
+%\newcommand{\nmksans}[3]{[#1,#2]^\sans{#3}}
+%\newcommand{\nmssans}[2]{[#1]^\sans{#2}}
+
