@@ -1,0 +1,100 @@
+// lda-simple: LDA / ILDA Gibbs samplers (2011) and the NoMM Gibbs meta-sampler (2026).
+// Build: ./gradlew build   Run: ./gradlew run --args="--help"   Dist: ./gradlew dist
+plugins {
+    java
+    application
+}
+
+group = "org.knowceans"
+version = "2026.1"
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+repositories { mavenCentral() }
+
+sourceSets {
+    // samplers emitted by the meta-sampler from models/*.mxn (see task generateSamplers)
+    val generated = create("generated") {
+        java.srcDir("src/generated/java")
+        compileClasspath += sourceSets.main.get().output
+        runtimeClasspath += sourceSets.main.get().output
+    }
+    test {
+        compileClasspath += generated.output
+        runtimeClasspath += generated.output
+    }
+}
+
+configurations.getByName("generatedImplementation") {
+    extendsFrom(configurations.implementation.get())
+}
+
+dependencies {
+    // binary libraries without a Maven coordinate go to lib/
+    implementation(fileTree("lib") { include("*.jar") })
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    // 2011 sources use raw types and deprecated APIs; keep the build quiet
+    options.compilerArgs.addAll(listOf("-nowarn", "-Xlint:none"))
+}
+
+application {
+    mainClass = "org.knowceans.topics.simple.TopicRun"
+    applicationDefaultJvmArgs = listOf("-Xmx2g", "-Djava.awt.headless=true")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    maxHeapSize = "2g"
+    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
+// ---- meta-sampler ------------------------------------------------------------
+
+tasks.register<JavaExec>("generateSamplers") {
+    group = "mixnet"
+    description = "Generates Gibbs samplers from models/*.mxn into src/generated/java"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "org.knowceans.mixnet.MixNetKernelGenerator"
+    args("--no-run", "--out", "src/generated/java", "models")
+    inputs.dir("models")
+    outputs.dir("src/generated/java")
+}
+
+tasks.register<JavaExec>("eval") {
+    group = "mixnet"
+    description = "Compares generated samplers against the 2011 reference implementations"
+    classpath = sourceSets["generated"].runtimeClasspath + sourceSets.main.get().runtimeClasspath
+    mainClass = "org.knowceans.mixnet.eval.Compare"
+    args(providers.gradleProperty("evalArgs").getOrElse("").split(" ").filter { it.isNotBlank() })
+    maxHeapSize = "3g"
+}
+
+// ---- distribution: dist/lda-simple.jar (self-contained, runnable) -------------
+
+val fatJar = tasks.register<Jar>("fatJar") {
+    group = "distribution"
+    description = "Runnable jar with all samplers and the meta-sampler"
+    archiveFileName = "lda-simple.jar"
+    destinationDirectory = layout.projectDirectory.dir("dist")
+    manifest { attributes("Main-Class" to "org.knowceans.topics.simple.TopicRun") }
+    from(sourceSets.main.get().output, sourceSets["generated"].output)
+    from(configurations.runtimeClasspath.get().filter { it.exists() }.map { if (it.isDirectory) it else zipTree(it) })
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.register("dist") {
+    group = "distribution"
+    description = "Builds dist/lda-simple.jar"
+    dependsOn(fatJar)
+}
+
+// generated sources are committed; regeneration is explicit (./gradlew generateSamplers)
+tasks.named("compileGeneratedJava") { mustRunAfter("generateSamplers") }

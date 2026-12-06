@@ -1,0 +1,33 @@
+mixnet = LDA
+
+description:
+	Latent Dirichlet allocation (Blei et al. 2003): the smallest network
+	of mixed membership, two nodes and one hidden edge (Heinrich 2012,
+	Fig. 4.1). Reproduces org.knowceans.topics.simple.LdaGibbs bit for bit
+	while hyperparameters are not estimated (iter < hyperBurnIn).
+
+preferences:
+	package = org.knowceans.topics.cgen
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+	checkState = 1
+
+nodes:
+	doc-topic =		theta : M, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+
+edges:
+words = w ::
+	document =		m : M
+	topic =			z : K
+	word =			w : V
+
+network:
+	m >> theta | alpha >> z
+	z >> phi | beta >> w

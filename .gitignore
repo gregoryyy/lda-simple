@@ -1,6 +1,11 @@
 build/
+.gradle/
+.kotlin/
 __pycache__/
 *.pyc
 *.result
 *.theta.zip
 *.phi.zip
+.idea/
+*.iml
+out/

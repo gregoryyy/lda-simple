@@ -1,0 +1,89 @@
+/*
+ * (C) 2026, lda-simple revival of the Gibbs meta-sampler (Heinrich 2009/2012). GPL v3.
+ */
+package org.knowceans.mixnet;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.api.Test;
+import org.knowceans.corpus.NumCorpus;
+import org.knowceans.mixnet.eval.Compare;
+import org.knowceans.mixnet.gen.SamplerGenerator;
+import org.knowceans.mixnet.model.MixNet;
+import org.knowceans.util.CokusRandom;
+
+/**
+ * generated samplers for all models and option combinations compile, keep
+ * their count statistics consistent with the Markov state (checkState) through
+ * hyperparameter estimation, and reproduce the reference samplers bit for bit
+ */
+class GeneratorTest {
+
+    static int[][] w, wq;
+    static int V;
+
+    @BeforeAll
+    static void data() {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        NumCorpus c = new NumCorpus("data/nips/nips.corpus");
+        System.setOut(out);
+        CokusRandom r = new CokusRandom(1);
+        c.split(10, 1, r);
+        w = Arrays.copyOf(((NumCorpus) c.getTrainCorpus()).getDocWords(r), 40);
+        wq = Arrays.copyOf(((NumCorpus) c.getTestCorpus()).getDocWords(r), 5);
+        V = c.getNumTerms();
+    }
+
+    static Stream<Arguments> variants() {
+        return Stream.of("lda.mxn", "pam4.mxn", "pam.mxn", "hpam.mxn", "hpam2.mxn").flatMap(m -> Stream.of(
+            Arguments.of(m, "0", "0", "0"), Arguments.of(m, "1", "0", "1"), Arguments.of(m, "0", "1", "0"),
+            Arguments.of(m, "1", "1", "1")));
+    }
+
+    @ParameterizedTest(name = "{0} indep={1} parallel={2} correct={3}")
+    @MethodSource("variants")
+    void compilesRunsAndStaysConsistent(String model, String indep, String parallel, String correct)
+        throws Exception {
+        MixNet net = ModelTest.load(model, Map.of("indepSamplers", indep, "fastParallel", parallel,
+            "correctSamples", correct, "checkState", "1", "runModel", "0", "hyperBurnIn", "3"));
+        String src = SamplerGenerator.generateSource(net);
+        Class<?> c = MixNetKernelGenerator.compile(net.options().pkg() + "." + net.className(), src);
+        Object s = Compare.construct(c, w, wq, V, 4, 0.1, 42);
+        c.getMethod("init").invoke(s);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after init");
+        c.getMethod("run", int.class).invoke(s, 6); // includes hyperparameter estimation (burn-in 3)
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after run");
+        c.getMethod("initq").invoke(s);
+        c.getMethod("runq", int.class).invoke(s, 3);
+        double ppx = (Double) c.getMethod("ppx").invoke(s);
+        assertTrue(ppx > 1 && ppx < V, "perplexity " + ppx);
+        // hyperparameters were estimated and are positive
+        for (Field f : c.getDeclaredFields()) {
+            if (!f.getName().endsWith("sum") || f.getType() != double.class) continue;
+            f.setAccessible(true);
+            double v = f.getDouble(s);
+            assertTrue(v > 0 && Double.isFinite(v), f.getName() + " = " + v);
+        }
+    }
+
+    @Test
+    void reproducesReferenceSamplersBitForBit() throws Exception {
+        for (Compare.Case k : Compare.CASES) {
+            Compare.Result r = Compare.run(k, java.nio.file.Path.of("models"), w, wq, V, 4, 7);
+            boolean defect = k.fix().isEmpty() && k.reference().endsWith("Hpam1GibbsSampler");
+            assertEquals(!defect, r.ok(), k + " -> " + r);
+        }
+    }
+}

@@ -1,0 +1,6 @@
+LdaGibbsSampler: M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, alpha = 0.10000, beta = 0.10000
+perplexity before training: 2991.1413661840943
+00'57"705
+perplexity after training: 2042.2089818908464
+state consistent: true
+LdaGibbsSampler: M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, alpha = 0.11880, beta = 0.05910

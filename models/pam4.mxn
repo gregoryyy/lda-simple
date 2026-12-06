@@ -1,0 +1,36 @@
+mixnet = PAM4
+
+description:
+	4-level pachinko allocation model (Li & McCallum 2006): document-
+	specific super-topic and sub-topic mixtures, the sub-topic mixture
+	selected by the super-topic (C1B) with a hyperparameter vector per
+	super-topic. Super- and sub-topic are sampled jointly (block Gibbs).
+
+preferences:
+	K = 10
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+	checkState = 1
+	makeLatex = 1
+
+nodes:
+	doc-suptop =	theta : M, X | alpha : X
+	suptop-subtop =	thetax : M, X, Y | alphax : X, Y
+	subtop-word =	phi : Y, V | beta : 1
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+
+edges:
+words = w ::
+	document =		m : M
+	suptopic =		x : X
+	subtopic =		y : Y
+	word =			w : V
+
+network:
+	m >> theta | alpha >> x
+	m,x >> thetax | alphax[x] >> y
+	y >> phi | beta >> w
