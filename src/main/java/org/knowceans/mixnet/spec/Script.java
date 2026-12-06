@@ -9,7 +9,7 @@ import java.util.Map;
 import org.knowceans.mixnet.ir.Expr;
 
 /**
- * Syntax tree of a NoMM script (.mxn), one record per production of the BNF
+ * Syntax tree of a mixture-network script (.mxn), one record per production of the BNF
  * in Heinrich (2012), Fig. C.2. Purely syntactic: names are not resolved yet.
  */
 public record Script(

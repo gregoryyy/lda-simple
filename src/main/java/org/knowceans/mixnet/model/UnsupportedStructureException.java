@@ -4,8 +4,8 @@
 package org.knowceans.mixnet.model;
 
 /**
- * A well-formed NoMM script whose structure the meta-sampler cannot generate
- * yet. {@link #structure()} is the code of the NoMM typology (Heinrich 2012,
+ * A well-formed mixture-network script whose structure the meta-sampler cannot generate
+ * yet. {@link #structure()} is the code of the mixture-network typology (Heinrich 2012,
  * Ch. 5), e.g. N2 for observed parameters. See docs/TODO.md.
  */
 public final class UnsupportedStructureException extends IllegalArgumentException {

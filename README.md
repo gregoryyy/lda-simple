@@ -2,8 +2,8 @@
 
 Gibbs samplers for topic models (LDA and the "infinite LDA", i.e. the HDP),
 the technical note they implement, and a **Gibbs meta-sampler**. The
-meta-sampler generates the sampler of any network of mixed membership (NoMM)
-from a short model script.
+meta-sampler generates the sampler of any *mixture network* from a short
+model script. The thesis calls these networks of mixed membership (NoMMs).
 
 ## History
 
@@ -18,8 +18,8 @@ The meta-sampler was introduced in *A generic approach to topic models* (ECML
 PKDD 2009). Its full theory and design appear in Heinrich's doctoral thesis
 (Universität Leipzig, 2012):
 
-* Ch. 4: networks of mixed membership.
-* Ch. 6: Gibbs sampling in NoMMs and the meta-sampler.
+* Ch. 4: mixture networks (networks of mixed membership, NoMMs).
+* Ch. 6: Gibbs sampling in mixture networks and the meta-sampler.
 * App. C: implementation details and the script language.
 
 The generator itself was never published, only its output.
@@ -46,7 +46,7 @@ reports the revival and its experiments.
 | `src/main/python/` | Python/numpy port of the ILDA sampler |
 | `src/generated/java/` | samplers generated from `models/` by `./gradlew generateSamplers` |
 | `src/test/java/` | JUnit 5 tests: parser, analyser, every model × option variant, bitwise equivalence |
-| `models/` | NoMM scripts (`.mxn`): the 11 models of the thesis's generator results (Fig. 6.6) and ETT1–3 of its case study (Ch. 10). 11 generate; `ldcc`, `bilda` and `slda` need structures not generated yet ([docs/MODELS.md](docs/MODELS.md)) |
+| `models/` | mixture-network scripts (`.mxn`): the 11 models of the thesis's generator results (Fig. 6.6) and ETT1–3 of its case study (Ch. 10). 11 generate; `ldcc`, `bilda` and `slda` need structures not generated yet ([docs/MODELS.md](docs/MODELS.md)) |
 | `lib/` | binary libraries without a Maven coordinate (currently none, see `lib/README.md`) |
 | `data/` | NIPS 0–12 corpus with metadata, and a toy corpus (berry95) |
 | `eval/` | evaluation script and results (equivalence, training runs) |
@@ -90,7 +90,7 @@ the top terms of every topic.
 
 ## The Gibbs meta-sampler
 
-A model is a NoMM script. LDA is [`models/lda.mxn`](models/lda.mxn):
+A model is a mixture-network script. LDA is [`models/lda.mxn`](models/lda.mxn):
 
 ```
 nodes:

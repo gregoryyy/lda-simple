@@ -1,6 +1,7 @@
 /**
  * The Gibbs meta-sampler, re-created in 2026: generates the Gibbs sampler of a
- * network of mixed membership (NoMM) from a model script ({@code .mxn}),
+ * mixture network (network of mixed membership, NoMM, in the thesis) from a
+ * model script ({@code .mxn}),
  * following Heinrich (2012), <i>A generic approach to topic models and its
  * application to virtual communities</i>, Ch. 4–6 and App. C.
  *

@@ -23,7 +23,7 @@ import org.knowceans.mixnet.model.MixNet.Node;
 import org.knowceans.mixnet.model.MixNet.NodeKind;
 
 /**
- * Facet functions (Heinrich 2012, App. C.2.1): queried on NoMM items, they
+ * Facet functions (Heinrich 2012, App. C.2.1): queried on mixture-network items, they
  * return code fragments for the current context. Unlike the original string
  * facets, they return AST fragments and are pure functions of (item, ctx).
  */

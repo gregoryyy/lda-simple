@@ -11,7 +11,8 @@ application to virtual communities*, Dr.-Ing. thesis, Universität Leipzig,
 
 ## 1 The models
 
-Every model is a network of mixed membership (NoMM, thesis Ch. 4): Dirichlet–
+Every model is a mixture network (network of mixed membership, NoMM, in
+thesis Ch. 4): Dirichlet–
 multinomial nodes connected by discrete edges and repeated over token
 sequences. A model is written as a script in `models/*.mxn`. The table lists
 the models of the thesis's generator results (Fig. 6.6) and of its case study

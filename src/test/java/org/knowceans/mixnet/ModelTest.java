@@ -21,7 +21,7 @@ import org.knowceans.mixnet.model.UnsupportedStructureException;
 import org.knowceans.mixnet.spec.ExprParser;
 import org.knowceans.mixnet.spec.ScriptParser;
 
-/** parser and analyser: scripts to NoMM models */
+/** parser and analyser: scripts to mixture-network models */
 class ModelTest {
 
     static MixNet load(String model, Map<String, String> opts) throws Exception {

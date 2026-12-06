@@ -6,7 +6,8 @@ design, and section 3 the results.
 
 Source: G. Heinrich, *A generic approach to topic models and its application
 to virtual communities*, Dr.-Ing. thesis, Universität Leipzig, 2012. Ch. 4
-covers networks of mixed membership, Ch. 6 Gibbs sampling in NoMMs, and App. C
+covers mixture networks (networks of mixed membership, NoMMs), Ch. 6 Gibbs
+sampling in mixture networks, and App. C
 implementation details. Earlier version: *A generic approach to topic models*,
 ECML PKDD 2009.
 
@@ -24,9 +25,10 @@ set of Dirichlet–multinomial components. For every token, a node
 The output is a hidden variable (a topic) or the observed word. A model is a
 directed network of such nodes. Each node `θ_k ~ Dir(α_j)` can group its
 hyperparameters, `j = f(parents)`. The nodes are connected by discrete edges
-and repeated over a **token sequence** (`m, n`). This is a *network of mixed
-membership* (NoMM). LDA is the two-node chain `m → θ → z → φ → w`. PAM, hPAM,
-the author-topic model and LDCC are small variations.
+and repeated over a **token sequence** (`m, n`). This is a *mixture network*
+(the thesis's *network of mixed membership*, NoMM). LDA is the two-node
+chain `m → θ → z → φ → w`. PAM, hPAM, the author-topic model and LDCC are
+small variations.
 
 The thesis classifies the local structures:
 
@@ -68,9 +70,9 @@ Fig. 6.1 is the generic algorithm:
 The thesis implemented this as a **code generator**, the "Gibbs meta-sampler"
 `MixNetKernelGenerator`. Its pipeline:
 
-1. Parse a NoMM script (`.mxn`, grammar in Fig. C.2): preferences, nodes,
+1. Parse a mixture-network script (`.mxn`, grammar in Fig. C.2): preferences, nodes,
    sequences, edges, network lines, and custom selector code.
-2. Build a NoMM object model (Fig. 6.4), classify every structure after the
+2. Build a mixture-network object model (Fig. 6.4), classify every structure after the
    typology, and form the dependency groups (rules of Sec. 4.5.1).
 3. Ask **facets** for code fragments for every element in its context. In the
    original, facets are string templates whose result depends on where they

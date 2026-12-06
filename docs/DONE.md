@@ -27,7 +27,7 @@
 - Python port `src/main/python/ilda_gibbs.py`, with its two crash bugs fixed.
 
 ### Gibbs meta-sampler (`org.knowceans.mixnet`)
-- Parser for the NoMM script language (App. C, Fig. C.2):
+- Parser for the mixture-network script language (App. C, Fig. C.2):
   - preferences, nodes (constants such as `L = 3`, flags such as `fixed`),
     sequences, edges, network lines (`thetax[m,x] | alphax[x]`)
   - custom selector blocks `k : { ... }.`

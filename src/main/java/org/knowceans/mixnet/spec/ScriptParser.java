@@ -22,7 +22,7 @@ import org.knowceans.mixnet.spec.Script.SeqDecl;
 import org.knowceans.mixnet.spec.Script.Selector;
 
 /**
- * Parser for NoMM scripts following the grammar of Heinrich (2012), Fig. C.2,
+ * Parser for mixture-network scripts following the grammar of Heinrich (2012), Fig. C.2,
  * with the sections mixnet, description, preferences, import, nodes,
  * sequences, edges, network and code@location. The grammar is line-based,
  * so the parser is a section state machine with one production per line.

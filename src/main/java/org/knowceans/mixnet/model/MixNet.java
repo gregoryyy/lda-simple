@@ -13,8 +13,8 @@ import org.knowceans.mixnet.ir.Expr;
 import org.knowceans.mixnet.spec.Script;
 
 /**
- * Resolved network of mixed membership (NoMM): the semantic model the
- * inference engine works on (Heinrich 2012, Ch. 4, Fig. 6.4). Immutable; all
+ * Resolved mixture network (network of mixed membership, NoMM, in Heinrich
+ * 2012): the semantic model the inference engine works on (Heinrich 2012, Ch. 4, Fig. 6.4). Immutable; all
  * cross references are by variable name.
  *
  * <p>

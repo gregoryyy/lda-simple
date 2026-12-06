@@ -1,6 +1,6 @@
 # Reviving the Gibbs meta-sampler
 
-*A 2026 re-creation of the code generator for networks of mixed membership,
+*A 2026 re-creation of the code generator for mixture networks,
 and its experiments.*
 
 Report of the lda-simple revival, 2026-12-06. Draft in Markdown, to become a
@@ -9,7 +9,8 @@ LaTeX report in the style of TN2011/1 (`ilda-2011/`).
 ## Abstract
 
 Between 2009 and 2012, Gregor Heinrich developed a typology of topic models
-as networks of mixed membership (NoMMs). He also built a *Gibbs
+as *mixture networks* (called networks of mixed membership, NoMMs, in the
+thesis). He also built a *Gibbs
 meta-sampler* that generates collapsed Gibbs samplers for such networks from
 short model scripts. Only the generator's output was published (on
 arbylon.net in 2011); the generator itself was not. This report describes how
@@ -55,7 +56,7 @@ The revival in 2026 had three goals:
 
 ## 2 Background
 
-A NoMM node is a set of Dirichlet–multinomial components. For each token, it
+A node of a mixture network is a set of Dirichlet–multinomial components. For each token, it
 receives the values of its input edges, selects a component
 $k = g(\text{parents})$, and draws its output from that component. With all
 parameters integrated out, the full conditional of a group $H$ of dependent
@@ -317,7 +318,7 @@ hours or minutes in the session:
 
 | original work | years | session | elapsed |
 |---|---|---|---|
-| NoMM representation, generic full conditional, meta-sampler design, typology | 2009–2012 (with the thesis) | read from the thesis and re-created as code (prompt 2) | ≈ 30 min, prompt to commit, including the first bitwise equivalence |
+| mixture-network representation, generic full conditional, meta-sampler design, typology | 2009–2012 (with the thesis) | read from the thesis and re-created as code (prompt 2) | ≈ 30 min, prompt to commit, including the first bitwise equivalence |
 | 2011 samplers and scripts, published as generator output | 2011 | made executable, compared, four defects found and fixed (prompts 1, 4, 5) | < 1 h |
 | ETT case study: model design, generated code plus 85–224 lines of manual code per model | 2011–2012 | scripts inferred from the equations of Ch. 10, generated without manual code (prompt 4) | ≈ 20 min, prompt to commit |
 | documentation, report | — | README, IDEA, TODO, DONE, GAPS, MODELS, this report: about 11 000 words | spread over the session |
@@ -425,7 +426,7 @@ transcript will be added. The aim is to characterise the kinds of
 mathematical inference and analogy-finding that language models are capable
 of. The planned outline:
 
-1. **Setting.** What the model is given: the NoMM representation and the
+1. **Setting.** What the model is given: the mixture-network representation and the
    LDA full conditional, without the generic equations.
 2. **Targets.** The derivations, with thesis equation numbers:
    * the generic full conditional (6.5) and its count-quotient form (6.6);

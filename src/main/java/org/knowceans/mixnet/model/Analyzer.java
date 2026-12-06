@@ -28,7 +28,7 @@ import org.knowceans.mixnet.spec.Script.NodeDecl;
 
 /**
  * Resolves a {@link Script} into a {@link MixNet}: name resolution, structure
- * classification after the NoMM typology (Heinrich 2012, Ch. 5), structural
+ * classification after the mixture-network typology (Heinrich 2012, Ch. 5), structural
  * checks and dependency groups of hidden edges (Sec. 4.5.1, 6.2). This is the
  * "classifier" part of the meta-sampler.
  */

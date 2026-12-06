@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 07:35. Q1–Q7 answered by the owner; Q8–Q15 are open.
+Status: 2026-12-06 07:40. Q1–Q7, Q14 and Q15 answered by the owner; Q8–Q13 are open.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 
@@ -204,7 +204,13 @@ still say NoMM in places.
 - **Proposed:** use "mixture network" in prose (README, MODELS, IDEA) with
   "(NoMM in the thesis)" at first mention. Keep the names `mixnet` and
   `.mxn`, which already fit.
-- **Answer:**
+- **Answer** (2026-12-06 07:36, owner): "yes".
+- **Resolved** (2026-12-06 07:40, agent): "mixture network" is used in the
+  prose of README, IDEA, MODELS, DONE, the revival report, the javadoc and
+  the comments of the generated samplers, with the thesis term (network of
+  mixed membership, NoMM) at first mention. The names `mixnet`, `.mxn`,
+  `MixNet` and `MixNetKernelGenerator` stay. The session log, GAPS and
+  ROAD keep "NoMM" where they quote or refer to the thesis.
 
 ### Q15. Where should the mixture-networks paper go?
 
@@ -215,7 +221,10 @@ Ch. 5 and 9.
   `papers/mixture-networks/diagrams.py`. For LaTeX, generate the diagrams as
   Graphviz (`--diagram dot`) or TikZ. A venue or arXiv is the owner's
   decision.
-- **Answer:**
+- **Answer** (2026-12-06 07:36, owner): "papers/".
+- **Resolved** (2026-12-06 07:40, agent): the paper stays in
+  `papers/mixture-networks/`, in Markdown with generated diagrams, listed
+  in `papers/README.md`. No venue for now.
 
 ## Assumptions
 

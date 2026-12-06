@@ -74,4 +74,4 @@ also valid C.
 - [ ] Convert `papers/revival-2026.md` into a LaTeX report (GAPS Q12).
 - [ ] Revival report Sec. 6.5: the prompting study of the thesis equations,
       once the April 2026 transcript is available (GAPS Q13).
-- [ ] Mixture-networks paper: Graphviz/TikZ diagrams for LaTeX, venue (GAPS Q15).
+- [ ] Mixture-networks paper: Graphviz/TikZ diagrams for a LaTeX version.
