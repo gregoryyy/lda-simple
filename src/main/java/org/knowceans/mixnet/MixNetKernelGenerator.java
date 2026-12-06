@@ -24,6 +24,7 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
+import org.knowceans.mixnet.gen.Diagram;
 import org.knowceans.mixnet.gen.SamplerGenerator;
 import org.knowceans.mixnet.model.Analyzer;
 import org.knowceans.mixnet.model.MixNet;
@@ -39,7 +40,8 @@ import org.knowceans.mixnet.spec.ScriptParser;
  *   text --ScriptParser--> Script --Analyzer--> MixNet --SamplerGenerator--> AST --JavaRenderer--> Java
  * </pre>
  *
- * Usage: {@code MixNetKernelGenerator [--out dir] [--print] [--run|--no-run] [--args "..."] model.mxn|dir ...}
+ * Usage: {@code MixNetKernelGenerator [--out dir] [--print] [--run|--no-run] [--args "..."]
+ * [--diagram mermaid|dot] model.mxn|dir ...}
  */
 public final class MixNetKernelGenerator {
 
@@ -59,6 +61,7 @@ public final class MixNetKernelGenerator {
         boolean print = false, run = false, noRun = false;
         List<Path> inputs = new ArrayList<>();
         List<String> runArgs = new ArrayList<>();
+        String diagram = null;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--out", "-o" -> out = Path.of(args[++i]);
@@ -66,6 +69,7 @@ public final class MixNetKernelGenerator {
                 case "--run", "-r" -> run = true;
                 case "--no-run" -> noRun = true;
                 case "--args" -> runArgs.addAll(List.of(args[++i].trim().split("\\s+")));
+                case "--diagram", "-d" -> diagram = args[++i];
                 case "--help", "-h" -> {
                     usage();
                     return;
@@ -84,6 +88,15 @@ public final class MixNetKernelGenerator {
                 s.filter(f -> f.toString().endsWith(".mxn")).sorted().forEach(files::add);
             }
             else files.add(p);
+        }
+        if (diagram != null) {
+            // diagrams work on the script syntax, also for structures the generator rejects
+            var utf8 = new java.io.PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8);
+            for (Path f : files) {
+                var script = ScriptParser.parse(Files.readString(f), f.toString());
+                utf8.println("dot".equals(diagram) ? Diagram.dot(script) : Diagram.mermaid(script));
+            }
+            return;
         }
         int failed = 0;
         // generated classes per package, for package-info.java (directory mode)
@@ -153,7 +166,8 @@ public final class MixNetKernelGenerator {
               --print        print generated sources to stdout (default without --out)
               --run          compile in memory and run the sampler's main (option runModel = 1)
               --no-run       do not run models with runModel = 1
-              --args "..."   arguments for main: [corpus base [iterations [seed]]]""");
+              --args "..."   arguments for main: [corpus base [iterations [seed]]]
+              --diagram f    print the mixture-network diagram instead (f = mermaid or dot)""");
     }
 
     // ---- in-memory compilation (option runModel) -------------------------------

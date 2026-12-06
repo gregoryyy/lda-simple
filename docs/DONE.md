@@ -111,3 +111,16 @@
 - `paper/` → `papers/` with `papers/revival-2026.md`; `docs/MODELS.md`;
   `eval.ModelRuns` and `./gradlew evalModels`.
 
+
+### 2026-12-06: papers and session log
+
+- `papers/revival-2026.md` Sec. 6: an analysis of the human–agent
+  collaboration (several years of work became a few hours of prompting),
+  and an outline of the planned prompting study of the thesis equations.
+- `docs/sessions/2026-12-06-revival.md`: the author's prompts of the
+  revival session, with typos corrected.
+- `papers/mixture-networks/`: draft paper on thesis Ch. 5 and 9, with NoMMs
+  introduced as mixture networks.
+- Mixture-network diagrams from scripts: `gen.Diagram`, via
+  `MixNetKernelGenerator --diagram mermaid|dot`. These cover all 14
+  scripts, including those the generator rejects.

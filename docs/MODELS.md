@@ -205,7 +205,12 @@ the dependency groups and the script it came from.
 java -cp dist/lda-simple.jar org.knowceans.mixnet.MixNetKernelGenerator --print models/ett2.mxn
 java -cp dist/lda-simple.jar org.knowceans.mixnet.MixNetKernelGenerator --run --args "nips/nips 50 4711 300" models/atm.mxn
 java -cp dist/lda-simple.jar org.knowceans.topics.cgen.Ett1GibbsSampler nips/nips 100 4711
+java -cp dist/lda-simple.jar org.knowceans.mixnet.MixNetKernelGenerator --diagram mermaid models/ett3.mxn
 ```
+
+`--diagram mermaid` (or `dot`) draws the mixture-network diagram of a script
+(`gen.Diagram`). It works on the script alone, so it also draws the models
+that the generator rejects. `papers/mixture-networks/` shows all of them.
 
 The generated sources in `src/generated/java` are committed (GAPS Q5).
 Regenerate them after changing a script or the generator.

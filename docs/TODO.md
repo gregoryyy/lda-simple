@@ -20,6 +20,9 @@ proposed order of GAPS Q11:
       library (thesis App. C.3).
 - [ ] **Retrieval functions** of the ETT models (10.6), (10.7), (10.12),
       (10.16): expert and tag queries (GAPS Q10).
+- [ ] **Design support:** print the w-term product and the likelihood of a
+      script (thesis Fig. 9.2) before generating code. Diagrams are done:
+      `MixNetKernelGenerator --diagram mermaid|dot`.
 - [ ] **Non-parametric nodes:** a DP/HDP node type that would make the
       `topics.simple.IldaGibbs` direct-assignment sampler a generated model.
 
@@ -69,3 +72,6 @@ also valid C.
       the generated samplers), like the 2011 preview on arbylon.net, once the
       repository is public (GAPS Q7).
 - [ ] Convert `papers/revival-2026.md` into a LaTeX report (GAPS Q12).
+- [ ] Revival report Sec. 6.5: the prompting study of the thesis equations,
+      once the April 2026 transcript is available (GAPS Q13).
+- [ ] Mixture-networks paper: Graphviz/TikZ diagrams for LaTeX, venue (GAPS Q15).

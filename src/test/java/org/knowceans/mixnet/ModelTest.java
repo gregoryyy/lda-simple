@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.knowceans.mixnet.gen.Diagram;
 import org.knowceans.mixnet.gen.SelectorCode;
 import org.knowceans.mixnet.ir.Expr;
 import org.knowceans.mixnet.ir.JavaRenderer;
@@ -129,5 +130,32 @@ class ModelTest {
             """;
         var e = assertThrows(IllegalArgumentException.class, () -> MixNetKernelGenerator.analyse(script, "bad"));
         assertTrue(e.getMessage().contains("C3"), e.getMessage());
+    }
+
+    @Test
+    void diagramsOfAllScripts() throws Exception {
+        assertEquals("""
+            flowchart LR
+              t_m(("m"))
+              theta("θ[m] | α")
+              phi("φ[z] | β")
+              t_w(("w"))
+              t_m -- "m [M]" --> theta
+              theta -- "z [K]" --> phi
+              phi -- "w [V]" --> t_w
+            """, Diagram.mermaid(ScriptParser.parse(Path.of("models", "lda.mxn"))));
+        // C3: one node with two inputs; C5: two coupled nodes; N2: observed nodes
+        String ett3 = Diagram.mermaid(ScriptParser.parse(Path.of("models", "ett3.mxn")));
+        assertTrue(ett3.contains("theta -- \"zx [K]\" --> phi") && ett3.contains("zeta -- \"zu [K]\" --> phi"));
+        assertTrue(ett3.contains("eta{{\"η[m]\"}}"));
+        assertTrue(Diagram.dot(ScriptParser.parse(Path.of("models", "srcm.mxn"))).contains("phi -> phi2 [style=dotted"));
+        // every script draws, also those the sampler generator rejects
+        try (var files = java.nio.file.Files.list(Path.of("models"))) {
+            for (Path f : files.filter(f -> f.toString().endsWith(".mxn")).toList()) {
+                var script = ScriptParser.parse(f);
+                String d = Diagram.mermaid(script);
+                for (var l : script.network()) assertTrue(d.contains("  " + l.param()), f + ": " + l.param());
+            }
+        }
     }
 }

@@ -29,6 +29,11 @@ syntax tree. It then reports four results:
    their scripts alone.
 4. Training runs of all generated samplers on the NIPS corpus.
 
+Section 6 asks what this means for the collaboration of humans and agents.
+The work of several years, between 2009 and 2012, was reconstructed in one
+day, in a few hours of a coding agent's work, from six prompts of about 500
+words in total.
+
 ## 1 Introduction
 
 The work behind this repository spans several stages:
@@ -267,7 +272,146 @@ what the generator produces today. In total, 50+ tests.
   * the retrieval functions of the case study;
   * a C target (estimated at 4–6 days).
 
-## 6 Reproduction
+## 6 From years to hours: a human–agent collaboration
+
+The revival was done in one session of a coding agent on 2026-12-06, from
+05:40 to <!-- end time --> UTC. The author's prompts are logged in
+[`docs/sessions/2026-12-06-revival.md`](../docs/sessions/2026-12-06-revival.md):
+six prompts of about 500 words in total, the longest of about 150. The
+stages that the original work took several years for, from 2009 to 2012,
+map to hours or minutes in the session:
+
+| original work | years | session | elapsed |
+|---|---|---|---|
+| NoMM representation, generic full conditional, meta-sampler design, typology | 2009–2012 (with the thesis) | read from the thesis and re-created as code (prompt 2) | ≈ 30 min, prompt to commit, including the first bitwise equivalence |
+| 2011 samplers and scripts, published as generator output | 2011 | made executable, compared, four defects found and fixed (prompts 1, 4, 5) | < 1 h |
+| ETT case study: model design, generated code plus 85–224 lines of manual code per model | 2011–2012 | scripts inferred from the equations of Ch. 10, generated without manual code (prompt 4) | ≈ 20 min, prompt to commit |
+| documentation, report | — | README, IDEA, TODO, DONE, GAPS, MODELS, this report: about 11 000 words | spread over the session |
+
+The times are wall-clock times of the session, from the timestamps of the
+prompts and commits. They exclude the time the author spent reading the
+results.
+
+The comparison is not between two ways of doing the same work. The years
+were spent on *invention*: finding the representation, the equations and
+the typology, writing them down precisely, and trying them on data. The
+session was a *reconstruction* from that record. What the comparison shows
+is how much of the remaining effort, the legwork, an agent can now carry.
+
+### 6.1 What the agent did
+
+* **Retrieval and setup.** It found the 2011 sources in the knowceans
+  repositories and on arbylon.net, resolved their dependencies, and made the
+  samplers run on the NIPS data.
+* **Reading.** It read the 288-page thesis and extracted three things: the
+  generic full conditional (6.5) and query conditional (6.10), the script
+  grammar (Fig. C.2), and the option set. It inferred the ETT scripts from
+  the model equations (10.1)–(10.16) and Fig. 10.4.
+* **Design and implementation.** The design followed the one constraint the
+  author gave: an AST, functional style. Within it, the agent chose the
+  details: immutable records for the AST, the facets as pure functions, and
+  *node instances* as a single rule for E2, C3A and C5 (IDEA §2.3). About
+  2900 lines of generator code and 300 lines of tests.
+* **Verification.** The agent built a harness comparing regenerated samplers
+  with the published ones bit for bit. The harness found four defects in the
+  2011 code (Sec. 4.2).
+* **Bookkeeping.** It recorded every open decision as a question in
+  `docs/GAPS.md`, with options and a proposal.
+
+### 6.2 What the human contributed
+
+The prompts are short because each relies on context only the author had.
+They contain four kinds of input:
+
+1. **Pointers.** These say where the knowledge is: "the knowceans repo",
+   "arbylon.net/resources.html", "chapter 4 and an appendix", "in chapters 5
+   and 9 there's a more general treatment". Each one replaced a search the
+   agent could not have scoped by itself. For example, without the pointer
+   to Ch. 4 and App. C, the agent would not have known that a grammar and an
+   option list exist.
+2. **Design constraints.** "use a general AST-based approach; possibly …
+   functional" fixed the architecture in one sentence. That sentence holds
+   the author's experience of what made the 2011 generator hard to extend.
+3. **Decisions.** The answers to GAPS Q1–Q7 took eight lines (prompt 5).
+   Each settled something the agent could not decide on its own:
+   priorities (ATM first), policy (fix defects only after committing the
+   originals), platform (Java 25), distribution (no committed jar), and
+   publication (only after the author's explicit go).
+4. **Purpose.** The decisions to write the reports, this section and the
+   mixture-networks paper came from the author. None of them follows from
+   the code.
+
+### 6.3 Where judgement was needed
+
+* **Oracles.** The decisive factor for trust was the existence of an oracle:
+  the published 2011 samplers. Bitwise equivalence turned "the agent says
+  it works" into a checkable fact. Where no oracle exists, as for ETT1–3,
+  whose thesis implementation is not available, the generated samplers are
+  only checked for internal consistency. Their faithfulness to the thesis
+  rests on the agent's reading of the equations, and the author should
+  review it.
+* **Agent errors.** The agent made errors. Two of the generator bugs are an
+  edge range declared twice and a variable name clash; the compiler and the
+  tests caught both. The agent also attributed the 2011 ECML/PKDD paper to
+  the wrong title, which was corrected only by checking the thesis
+  bibliography. Errors of this kind do not stop a build. They stand out
+  only to a reader who has the context.
+* **Missing data.** The 165-tag data of the case study is not in the
+  repository. The agent could substitute the conference tracks and say so
+  (GAPS Q8), but it could not recover the original data.
+* **Ambiguity.** Typos ("olda", "charge 5 and9") were resolved from context
+  without asking. Real ambiguity went into GAPS.md instead of being guessed.
+
+### 6.4 What this implies for the collaboration
+
+* **What makes short prompts work.** A prompt of two lines works when the
+  human knows (a) that a precise description exists and where it is, and
+  (b) what a correct result must satisfy. Both come from having done the
+  work. Without the thesis, the same prompts would have produced a plausible
+  generator with no way to tell whether it was right.
+* **The human's work shifts.** It moves from deriving and coding to
+  pointing, constraining, deciding and verifying. The scarce resource is
+  judgement about what to check. In this session, that judgement was
+  encoded in the oracle and in the GAPS questions.
+* **Records of past work gain value.** A thesis with a grammar, numbered
+  equations and published reference output was directly executable by an
+  agent fifteen years later. Work recorded less precisely would not have
+  been.
+* **Limits.** This is one session, with the original author as the human,
+  on a closed formal domain with a reference implementation. It shows what
+  is possible under favourable conditions. It does not measure what to
+  expect in general.
+
+### 6.5 Planned: re-deriving the thesis by prompting
+
+A later part will document a prompting session that arrives at the key
+inference equations and generalisations of the thesis. The author ran the
+first successful re-prompting of this kind in April 2026 with ChatGPT; its
+transcript will be added. The aim is to characterise the kinds of
+mathematical inference and analogy-finding that language models are capable
+of. The planned outline:
+
+1. **Setting.** What the model is given: the NoMM representation and the
+   LDA full conditional, without the generic equations.
+2. **Targets.** The derivations, with thesis equation numbers:
+   * the generic full conditional (6.5) and its count-quotient form (6.6);
+   * the query conditional (6.10) and the perplexity (6.11);
+   * the q-terms and their composition rule (9.3)–(9.6);
+   * the sub-structure table (Fig. 9.2), including the C3B case distinction.
+3. **Kinds of inference**, classified per step:
+   * *recall* of standard results (Dirichlet–multinomial conjugacy, the
+     Pólya urn);
+   * *analogy*, transferring the LDA derivation to an arbitrary node;
+   * *symbolic manipulation*, from ratios of Δ functions to count
+     quotients;
+   * *generalisation*, from single structures to the typology;
+   * *errors* and how prompting recovered from them.
+4. **Comparison** of the two sessions. In the re-derivation, the model
+   produces the equations. In this session, the agent consumed them and
+   produced code. Together, they cover the path from a model idea to a
+   running sampler.
+
+## 7 Reproduction
 
 ```sh
 ./gradlew build                 # tests, including bitwise equivalence and consistency
@@ -287,6 +431,8 @@ eval/run.sh 100                 # eval/results/equivalence.md, models.md, models
   method.* Proc. ECML/PKDD, 2011 (Heinrich 2011b).
 * G. Heinrich. *A generic approach to topic models and its application to
   virtual communities.* Dr.-Ing. thesis, Universität Leipzig, 2012.
+* G. Heinrich. *Session log of the 2026 revival.*
+  `docs/sessions/2026-12-06-revival.md`.
 * W. Li and A. McCallum. *Pachinko allocation: DAG-structured mixture models
   of topic correlations.* ICML 2006.
 * M. Rosen-Zvi, T. Griffiths, M. Steyvers and P. Smyth. *The author-topic
