@@ -75,7 +75,7 @@ import org.knowceans.util.Vectors;
  * 2.9 times faster per sweep (NIPS, K = 100 fixed: 0.79 against 2.25 s). The
  * estimate of beta from the histogram of the counts ({@link #betaHistogram})
  * removes the other main cost; together 4.8 times faster on NIPS over the
- * first 214 iterations (docs/ACCEL.md).
+ * first 214 iterations (docs/accel.md).
  * <p>
  * Caveats: (1) Performance is not a core criterion, and OOP encapsulation is
  * ignored for compactness' sake. (2) Code still uses the likelihood function of

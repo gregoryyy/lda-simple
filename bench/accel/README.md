@@ -3,7 +3,7 @@
 The same collapsed Gibbs kernel for LDA in four languages, plus algorithmic
 variants, timed on NIPS (1741 documents, 2,301,375 tokens, V = 13,649),
 alpha = 50 / K, beta = 0.01. Results and recommendations:
-[docs/ACCEL.md](../../docs/ACCEL.md) and
+[docs/accel.md](../../docs/accel.md) and
 [eval/results/accel-lda.md](../../eval/results/accel-lda.md).
 
 | file | variants |

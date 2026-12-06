@@ -165,7 +165,7 @@ deterministic.
 **C3 Later: architecture-aware generation** (thesis Sec. 11.3). GPU kernels
 from the same AST, after the C target (TODO, estimated at 4–6 days).
 
-**Acceleration study (2026-12-06, [ACCEL.md](ACCEL.md)).** The same LDA
+**Acceleration study (2026-12-06, [accel.md](accel.md)).** The same LDA
 kernel in Java, C, Rust and Python on NIPS: tuned Java (term-major counts,
 Vector API) is within 1.0–1.6× of C, Rust is as fast as C, numba matches
 both; SparseLDA is 20× faster than the plain Java kernel at K = 1000.

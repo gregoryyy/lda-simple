@@ -181,7 +181,7 @@
 
 ### 2026-12-06: acceleration study and a faster `IldaGibbs`
 
-- [docs/ACCEL.md](ACCEL.md): the same LDA Gibbs kernel in Java (plain,
+- [docs/accel.md](accel.md): the same LDA Gibbs kernel in Java (plain,
   flat arrays, Vector API, SparseLDA), C, Rust and Python (pure, NumPy,
   numba, PyTorch blocked Gibbs and CVB0) on NIPS at K = 100 and 1000, with
   a literature check of sparse, alias and GPU samplers. Tuned Java is

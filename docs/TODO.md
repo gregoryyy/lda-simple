@@ -86,8 +86,8 @@ bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
 - [ ] **Python port:** stick-breaking and initialisation fixed, but it
       remains slow (pure Python loops). Compile the sweep with numba, which
       runs the LDA kernel as fast as C and Java with flat arrays
-      ([ACCEL.md](ACCEL.md)). Mirror split–merge only if needed.
-- [x] **Speed** (2026-12-06, [ACCEL.md](ACCEL.md)): primitive arrays instead
+      ([accel.md](accel.md)). Mirror split–merge only if needed.
+- [x] **Speed** (2026-12-06, [accel.md](accel.md)): primitive arrays instead
       of boxed lists (the same chain bit for bit, 2.9× per sweep), beta
       estimated from the histogram of the counts (the digamma calls of its
       fixed point were most of an iteration on NIPS); together 4.8× on NIPS
@@ -121,7 +121,7 @@ also valid C.
 
 ## Meta-sampler: options
 
-- [ ] **Faster kernels** ([ACCEL.md](ACCEL.md)): term-major topic-term
+- [ ] **Faster kernels** ([accel.md](accel.md)): term-major topic-term
       counts and cached denominators in the generated code (2× for LDA,
       same chain); sparse buckets as the first fast kernel (ROAD C1); the
       Vector API behind an option while it is an incubator module.
