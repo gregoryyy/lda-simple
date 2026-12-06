@@ -31,11 +31,31 @@ import org.knowceans.util.CokusRandom;
  * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed [split-merge [report]]]]]]]}, corpus
  * {@code bars} (default) or a file base such as {@code data/nips/nips};
  * Markdown to stdout; progress every report iterations (default 10) to stderr.
+ * Options anywhere: {@code --alpha=}, {@code --beta=}, {@code --gamma=} (initial
+ * values, default 1, 0.1, 1.5), {@code --estimate-beta} (the 2011 MAP estimate;
+ * default since 2026: beta fixed), and the Gamma hyperpriors
+ * {@code --alpha-prior=shape,rate}, {@code --beta-prior=}, {@code --gamma-prior=}
+ * (default: the 2011 values).
  */
 public final class IldaRuns {
 
     public static void main(String[] args) {
         Locale.setDefault(Locale.US);
+        // options --name=value anywhere, the rest positional
+        java.util.Map<String, String> opt = new java.util.HashMap<>();
+        args = Arrays.stream(args).filter(a -> {
+            if (!a.startsWith("--")) return true;
+            int e = a.indexOf('=');
+            opt.put(e < 0 ? a.substring(2) : a.substring(2, e), e < 0 ? "" : a.substring(e + 1));
+            return false;
+        }).toArray(String[]::new);
+        double alpha0 = Double.parseDouble(opt.getOrDefault("alpha", "1"));
+        double beta0 = Double.parseDouble(opt.getOrDefault("beta", "0.1"));
+        double gamma0 = Double.parseDouble(opt.getOrDefault("gamma", "1.5"));
+        double[] alphaPrior = pair(opt.get("alpha-prior")), betaPrior = pair(opt.get("beta-prior")),
+            gammaPrior = pair(opt.get("gamma-prior"));
+        // beta fixed by default (2026 fix); --estimate-beta: the 2011 MAP estimate
+        boolean fixBeta = !opt.containsKey("estimate-beta");
         int niter = args.length > 0 ? Integer.parseInt(args[0]) : 500;
         int nseeds = args.length > 1 ? Integer.parseInt(args[1]) : 5;
         String data = args.length > 2 ? args[2] : "bars";
@@ -50,9 +70,14 @@ public final class IldaRuns {
         double[][] truth = bars ? bars(barsK) : null;
         PrintStream out = System.out;
 
-        out.printf("ILDA (K0 = 0, alpha = 1, beta = 0.1, gamma = 1.5, all sampled%s) on %s (90/10 split), "
+        out.printf("ILDA (K0 = 0, alpha = %s, beta = %s, gamma = %s, %s%s) on %s (90/10 split), "
             + "%d iterations, %d query iterations; LDA with K = ILDA's K1%%, "
             + "alpha = ILDA's alpha / K and ILDA's beta (fixed)%n%n",
+            alpha0, beta0, gamma0, (fixBeta ? "beta fixed, alpha and gamma sampled" : "all sampled, beta by the 2011 MAP estimate")
+                + (alphaPrior != null ? ", alpha ~ Gamma(" + alphaPrior[0] + ", " + alphaPrior[1] + ")" : "")
+                + (betaPrior != null ? ", beta prior Gamma(" + betaPrior[0] + ", " + betaPrior[1] + ")" : "")
+                + (gammaPrior != null ? ", gamma ~ Gamma(" + gammaPrior[0] + ", " + gammaPrior[1] + ")" : "")
+                + (alphaPrior == null && gammaPrior == null ? ", 2011 hyperpriors of alpha and gamma" : ""),
             sm > 0 ? ", " + sm + " split-merge proposals per iteration" : "", bars ? "10 bars (1000 x 200, corpus seed 4711)" : data
                 + (docs > 0 ? " (" + docs + " documents)" : ""), niter, niterq);
         out.println("Trace (seed, iteration: K / K1% / ppx):");
@@ -71,8 +96,12 @@ public final class IldaRuns {
             int[][] w = ((NumCorpus) corpus.getTrainCorpus()).getDocWords(rand);
             int[][] wq = ((NumCorpus) corpus.getTestCorpus()).getDocWords(rand);
             int V = corpus.getNumTerms();
-            IldaGibbs g = new IldaGibbs(w, wq, 0, V, 1, 0.1, 1.5, rand);
+            IldaGibbs g = new IldaGibbs(w, wq, 0, V, alpha0, beta0, gamma0, rand);
             g.splitMerge = sm;
+            g.setFixedBeta(fixBeta);
+            if (alphaPrior != null) g.setAlphaPrior(alphaPrior[0], alphaPrior[1]);
+            if (betaPrior != null) g.setBetaPrior(betaPrior[0], betaPrior[1]);
+            if (gammaPrior != null) g.setGammaPrior(gammaPrior[0], gammaPrior[1]);
             g.init();
             StringBuilder trace = new StringBuilder("seed " + seed + ":");
             long t0 = System.nanoTime();
@@ -136,6 +165,13 @@ public final class IldaRuns {
         int n = nseeds;
         out.printf("| mean | %.1f | %.1f | %s%.2f | %.2f | | | | | | |%n", sum[0] / n, sum[1] / n,
             bars ? String.format("%.1f | ", sum[2] / n) : "", sum[3] / n, sum[4] / n);
+    }
+
+    /** "shape,rate" */
+    static double[] pair(String s) {
+        if (s == null) return null;
+        String[] f = s.split(",");
+        return new double[] {Double.parseDouble(f[0]), Double.parseDouble(f[1])};
     }
 
     static NumCorpus corpus(String data, int docs, int barsK) {

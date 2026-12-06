@@ -362,6 +362,19 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	private boolean inited = false;
 	private boolean fixedK = false;
 	private boolean fixedHyper = false;
+	/**
+	 * 2026 fix: beta is fixed by default while alpha and gamma are sampled,
+	 * as in Teh et al. (2006), whose base measure H is a fixed symmetric
+	 * Dirichlet (0.5 in their text experiments). The 2011 code estimated
+	 * beta (MAP, Gamma(0.1, 0.1) prior), which made K run away on NIPS:
+	 * beta fell with the number of topics (0.034 at K = 89, 0.006 at K =
+	 * 1018, iteration 485). The weight of a new topic for a token, alpha
+	 * tau_new / V, does not depend on beta, while an existing topic that has
+	 * not seen the term has weight proportional to beta / (n_k + V beta), so
+	 * a smaller beta opens more topics, and smaller topics give a smaller
+	 * estimate of beta. false: the 2011 estimate.
+	 */
+	private boolean fixedBeta = true;
 
 	// 2026 (ROAD B2): split-merge moves and topic histories
 	/**
@@ -1288,6 +1301,9 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		for (int kk = 0; kk < K; kk++) {
 			ak[kk] = nk[kactive[kk]];
 		}
+		if (fixedBeta) {
+			return;
+		}
 		if (betaHistogram) {
 			// 2026: the estimator from the histogram of the counts (see
 			// betaHistogram)
@@ -1427,6 +1443,35 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	public void setGammaPrior(double shape, double rate) {
 		agamma = shape;
 		bgamma = rate;
+	}
+
+	/**
+	 * sets the Gamma hyperprior (shape, rate) of alpha; 2011: (5, 0.1), mean
+	 * 50 (2026)
+	 */
+	public void setAlphaPrior(double shape, double rate) {
+		aalpha = shape;
+		balpha = rate;
+	}
+
+	/**
+	 * sets the Gamma hyperprior (shape, rate) of beta, whose MAP estimate is
+	 * used; 2011: (0.1, 0.1), whose shape below 1 pulls the estimate towards 0
+	 * (2026)
+	 */
+	public void setBetaPrior(double shape, double rate) {
+		abeta = shape;
+		bbeta = rate;
+	}
+
+	/**
+	 * @param fixed
+	 *            whether to keep beta fixed while alpha and gamma are sampled
+	 *            (2026 default: true; false: the 2011 estimate, see
+	 *            fixedBeta)
+	 */
+	public void setFixedBeta(boolean fixed) {
+		fixedBeta = fixed;
 	}
 
 	/**

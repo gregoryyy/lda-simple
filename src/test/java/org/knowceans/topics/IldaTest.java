@@ -63,6 +63,9 @@ class IldaTest {
         int[][][] d = bars(1);
         int W = Arrays.stream(d[0]).mapToInt(x -> x.length).sum();
         IldaGibbs g = new IldaGibbs(d[0], d[1], 0, 25, 1, 0.1, 1.5, new CokusRandom(1));
+        // the 2011 estimate of beta, which is stable on bars (noise-free
+        // topics; unstable on NIPS, hence fixed by default since 2026)
+        g.setFixedBeta(false);
         g.init();
         for (int i = 0; i < 6; i++) {
             // chunked like TopicRun --eval; hyperparameters are sampled from

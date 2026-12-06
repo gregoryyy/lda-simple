@@ -53,6 +53,7 @@ class IldaEquivalenceTest {
         IldaGibbsBoxed b = new IldaGibbsBoxed(d[0], d[1], K0, 25, 1, 0.1, gamma, new CokusRandom(5));
         a.splitMerge = b.splitMerge = splitMerge;
         // the boxed version estimates beta from all counts
+        a.setFixedBeta(false);
         a.betaHistogram = false;
         a.setFixedHyper(fixedHyper);
         b.setFixedHyper(fixedHyper);
