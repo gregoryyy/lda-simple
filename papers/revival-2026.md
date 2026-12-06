@@ -3,8 +3,8 @@
 *A 2026 re-creation of the code generator for mixture networks,
 and its experiments.*
 
-Report of the lda-simple revival, 2026-12-06. Draft in Markdown, to become a
-LaTeX report in the style of TN2011/1 (`ilda-2011/`).
+Report of the lda-simple revival, 2026-12-06. Informal notes in Markdown, to
+be distilled into a paper later (GAPS Q12).
 
 ## Abstract
 

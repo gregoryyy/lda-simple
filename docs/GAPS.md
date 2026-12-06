@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 07:41. Q1–Q7 and Q13–Q15 answered by the owner; Q8–Q12 are open.
+Status: 2026-12-06 07:52. All questions Q1–Q15 are answered; Q8 and Q10 wait for the owner's data.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 
@@ -139,7 +139,13 @@ and ETT3's tag branch have a single candidate (u = c_m).
   add them as `data/nips/nips.tags` (one line of tag ids per document) and
   point `data.c` / `data.tagset` at it. Otherwise keep the tracks, as in
   2011b, and say so in the results (done in `papers/revival-2026.md`).
-- **Answer:**
+- **Answer** (2026-12-06 07:47, owner): "the tag and split data are not in the dataset? need to find backup and exact corpora".
+- **Resolved** (2026-12-06 07:52, agent): waiting for the owner to find the
+  backup of the exact corpora: the 165-tag data and the filtered NIPS corpus
+  (V = 9570). Until then the ETT scripts use the conference tracks, as in
+  Heinrich 2011b, and the results say so. When the data arrive: add them
+  under `data/nips/`, point `data.c` / `data.tagset` at the tags, and rerun
+  `eval/run.sh`. Tracked in TODO.
 
 ### Q9. Which data for SRCM?
 
@@ -149,7 +155,20 @@ the form the script expects (links and node attributes per graph).
 
 - **Proposed:** leave SRCM as a compile-only example until a data set is
   chosen.
-- **Answer:**
+- **Answer** (2026-12-06 07:47, owner): "recover from the original paper".
+- **Resolved** (2026-12-06 07:52, agent): the SRCM paper (Sinkkonen,
+  Parkkinen, Aukia, Kaski, NIPS workshop 2008) used the Cora and Citeseer
+  citation graphs with binary word attributes (Sen & Getoor 2007). Both are
+  now in `data/linqs/`, converted by `convert.py`; the sizes match the paper.
+  Running SRCM on them needs two structures that `srcm.mxn` approximates
+  today:
+  - a link emits *two* observed vertices from one topic (a sub-sequence of
+    length 2, E1S);
+  - an attribute pair emits *two* observed values, a vertex and a word,
+    from one topic (coupled observed leaves, E3).
+
+  Both are part of the Q11 work. The script and a data reader follow with
+  it.
 
 ### Q10. Which evaluation protocol for the author models?
 
@@ -163,7 +182,13 @@ tag queries), not perplexity.
 - **Proposed:** add a split that keeps the authors of test documents in the
   training set, and report perplexities with both splits. Retrieval
   functions (10.6)–(10.7) later.
-- **Answer:**
+- **Answer** (2026-12-06 07:47, owner): see Q8: the split of the study is
+  not in the data set either; the backup and the exact corpora are to be
+  found.
+- **Resolved** (2026-12-06 07:52, agent): waiting for the owner's data. The
+  thesis split will replace the random 90/10 split when it is found. Until
+  then, a split that keeps test authors in training remains an option for
+  the perplexities (TODO).
 
 ### Q11. Which structures next: E1S (LDCC), several roots (Bi-LDA), N5/E4 (sLDA), exact C3B?
 
@@ -171,7 +196,17 @@ tag queries), not perplexity.
   (`NumCorpus.getDocParBounds`). Then the exact C3B weight (10.13) as an
   option for ETT3, which the thesis implementation used. Bi-LDA and sLDA
   need data that is not in the repository.
-- **Answer:**
+- **Answer** (2026-12-06 07:47, owner): "all n and e structures except for regression branches which may require other data".
+- **Resolved** (2026-12-06 07:52, agent): the next generator work package
+  is every N and E structure of the typology except regression (N5B):
+  - N2 dense;
+  - N3 (A, structured Dirichlet; then B);
+  - N4 (Gaussian components);
+  - N5A (selection) with E4 aggregation branches;
+  - E1S sub-sequences;
+  - E3 with several observed leaves.
+
+  The order and the data are in TODO.md and ROAD.md, theme A.
 
 ### Q12. Where should the revival report live, and in which form?
 
@@ -180,7 +215,10 @@ it can become a LaTeX report later.
 
 - **Proposed:** keep it in Markdown until the experiments are settled
   (Q8, Q10), then convert it with the TN2011/1 style (`papers/ilda-2011/myoptions.sty`).
-- **Answer:**
+- **Answer** (2026-12-06 07:47, owner): "md at first, informal notes that later distill into a paper".
+- **Resolved** (2026-12-06 07:52, agent): the reports stay Markdown notes in
+  `papers/` and are distilled into papers later. No LaTeX conversion for
+  now (TODO updated).
 
 ### Q13. Can the April 2026 re-derivation transcript be added?
 
@@ -246,3 +284,4 @@ Ch. 5 and 9.
 | A11 | Observed nodes are sparse and uniform (1/\|a_m\|), as in ATM; weighted observed parameters (dense N2) are not supported yet. | thesis Fig. 4.5(b), Eq. (10.15) `a_{m,x}` | |
 | A12 | The query perplexity of a model with several parent instances of the visible edge (C3) is the geometric mean over the branches. | thesis Sec. 9.3.2 | |
 | A13 | A dependency group whose edges are touched only by topic and observed nodes needs no query sampling (ATM, ETT): its likelihood is computed directly from the trained parameters. | generalisation of the query-stateless rule (IDEA.md) | |
+| A14 | The LINQS Cora/Citeseer data (`data/linqs/`) may be redistributed with the repository: no licence is stated, and they are distributed for research and widely mirrored. | data/linqs/README.md | |

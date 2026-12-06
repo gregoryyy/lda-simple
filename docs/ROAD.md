@@ -33,7 +33,9 @@ The generator supports N1, N2 (sparse), E1, E2, E3, C1, C2, C3A, C5,
 parameter filters and several sequences ([MODELS.md](MODELS.md)).
 
 **A1 Complete the typology.** Generate all structures of thesis Fig. 5.1
-with the terms of the sub-structure library (Fig. 9.2):
+with the terms of the sub-structure library (Fig. 9.2). First come all N and
+E structures except regression (GAPS Q11; order in TODO.md), with SRCM on
+Cora/Citeseer as the first application:
 
 | structure | status | work |
 |---|---|---|

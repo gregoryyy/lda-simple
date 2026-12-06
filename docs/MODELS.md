@@ -30,7 +30,7 @@ the models of the thesis's generator results (Fig. 6.6) and of its case study
 | ETT1, expert–tag–topic | Fig. 10.4(a), Eq. (10.5) | N2, E2A, two sequences | [`ett1.mxn`](../models/ett1.mxn) | generates and runs | NIPS words, authors, labels as tags |
 | ETT2 | Fig. 10.4(b), Eqs. (10.10), (10.11) | N2, E3, filtered parameters | [`ett2.mxn`](../models/ett2.mxn) | generates and runs | NIPS words, authors, labels as tags |
 | ETT3 | Fig. 10.4(c), Eqs. (10.14), (10.15) | 2 × N2, C3 (C3A approximation) | [`ett3.mxn`](../models/ett3.mxn) | generates and runs | NIPS words, authors, labels as tags |
-| SRCM | Eq. (5.17), Fig. 6.6 | C5 (coupled nodes), E2, two sequences | [`srcm.mxn`](../models/srcm.mxn) | generates and compiles; no data (GAPS Q9) | none |
+| SRCM | Eq. (5.17), Fig. 6.6 | C5 (coupled nodes), E2, two sequences | [`srcm.mxn`](../models/srcm.mxn) | generates and compiles; data: Cora/Citeseer in `data/linqs/` (GAPS Q9); the faithful script needs E1S and several observed leaves | none |
 | LDCC | Fig. 4.5(c), Fig. 6.6 | N1B, E1S (sub-sequences) | [`ldcc.mxn`](../models/ldcc.mxn) | rejected: E1S | NIPS paragraphs could serve |
 | Bi-LDA | Eq. (5.14), Fig. 6.6 | C2B over two roots | [`bilda.mxn`](../models/bilda.mxn) | rejected: several roots | none |
 | sLDA | Fig. 6.6 | N5, E4 (aggregation, regression) | [`slda.mxn`](../models/slda.mxn) | rejected: N5 | none |

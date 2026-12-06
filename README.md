@@ -48,7 +48,7 @@ reports the revival and its experiments.
 | `src/test/java/` | JUnit 5 tests: parser, analyser, every model × option variant, bitwise equivalence |
 | `models/` | mixture-network scripts (`.mxn`): the 11 models of the thesis's generator results (Fig. 6.6) and ETT1–3 of its case study (Ch. 10). 11 generate; `ldcc`, `bilda` and `slda` need structures not generated yet ([docs/MODELS.md](docs/MODELS.md)) |
 | `lib/` | binary libraries without a Maven coordinate (currently none, see `lib/README.md`) |
-| `data/` | NIPS 0–12 corpus with metadata, and a toy corpus (berry95) |
+| `data/` | NIPS 0–12 corpus with metadata, the Cora and Citeseer citation graphs (`linqs/`), and a toy corpus (berry95) |
 | `eval/` | evaluation script and results (equivalence, training runs) |
 | `dist/` | runnable `lda-simple.jar`, built locally by `./gradlew dist` (not committed) |
 | `docs/` | [MODELS.md](docs/MODELS.md) (models and generation), [IDEA.md](docs/IDEA.md) (design), [ROAD.md](docs/ROAD.md) (long-term roadmap), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md), [GAPS.md](docs/GAPS.md) (questions for the owner, assumptions), [sessions/](docs/sessions/) (logs of the author's prompts) |
@@ -195,6 +195,9 @@ uv run --with numpy src/main/python/ilda_gibbs.py --corpus data/nips/nips --docs
   vocabulary, titles, authors, labels, volumes and citations (see
   `data/nips/readme.txt`).
 * `data/berry95/`: a tiny toy corpus.
+* `data/linqs/`: the Cora and Citeseer citation graphs with word attributes
+  (Sen & Getoor 2007). These are the data of the SRCM paper (Sinkkonen et
+  al. 2008), converted to sparse form (`data/linqs/README.md`).
 * `--corpus synthetic`: the "bars" data of Griffiths & Steyvers (`VisCorpus`).
 
 ## Python port

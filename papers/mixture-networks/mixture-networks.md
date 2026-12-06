@@ -755,7 +755,8 @@ flowchart LR
 * M. Rosen-Zvi, T. Griffiths, M. Steyvers and P. Smyth. The author-topic
   model for authors and documents. *UAI* 2004.
 * M. Shafiei and E. Milios. Latent Dirichlet co-clustering. *ICDM* 2006.
-* J. Sinkkonen, J. Aukia and S. Kaski. Component models for large networks.
-  arXiv, 2008.
+* J. Sinkkonen, J. Parkkinen, J. Aukia and S. Kaski. A simple infinite topic
+  mixture for rich graphs and relational data. *NIPS Workshop on Analyzing
+  Graphs*, 2008.
 * H. Wallach. *Structured topic models for language.* PhD thesis,
   University of Cambridge, 2008.
