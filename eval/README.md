@@ -91,4 +91,8 @@ Seeds are odd and spaced by 2: `CokusRandom` seeds with `seed | 1`, so seeds
 
 NIPS has no paragraphs (GAPS Q16). With `evalArgs="100 1 data/nips/nips 20
 10"`, it is cut into segments of 50 shuffled words, which carry no segment
-structure; this run measures the cost on a real corpus only.
+structure; this run measures the cost on a real corpus only
+([results/ldcc-nips.md](results/ldcc-nips.md), one seed): LDCC with K = 20,
+L = 10 reaches 2036 against 2052 for LDA with K = 20, at 2.0 against 0.35
+seconds per iteration. The small gain is plausibly the segment-level
+smoothing of the word-topic distributions, not segment structure.

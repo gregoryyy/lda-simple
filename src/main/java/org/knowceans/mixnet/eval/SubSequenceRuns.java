@@ -60,7 +60,7 @@ public final class SubSequenceRuns {
             long seed = 4711 + 2 * i;
             double[] rl = train(lda, seed, niter, niterq, null);
             double[] r = train(ldcc, seed, niter, niterq, truth);
-            out.printf(Locale.ROOT, "| %d | %.2f | %.2f | %s | %.3f | %.3f |%n", seed, rl[0], r[0], truth == null ? "–"
+            out.printf(Locale.ROOT, "| %d | %.2f | %.2f | %s | %.3f | %.3f |%n", seed, rl[0], r[0], truth == null ? "-"
                 : String.format(Locale.ROOT, "%.3f", r[1]), rl[2], r[2]);
             double pl = rl[0];
             sum[0] += pl;
@@ -68,7 +68,7 @@ public final class SubSequenceRuns {
             sum[2] += r[1];
         }
         out.printf(Locale.ROOT, "| mean | %.2f | %.2f | %s | | |%n", sum[0] / nseeds, sum[1] / nseeds, truth == null
-            ? "–" : String.format(Locale.ROOT, "%.3f", sum[2] / nseeds));
+            ? "-" : String.format(Locale.ROOT, "%.3f", sum[2] / nseeds));
     }
 
     static Class<?> compile(String model, Map<String, String> prefs) throws Exception {

@@ -16,7 +16,8 @@ In order, each with a script, data and a `checkState` test:
       on a synthetic segmented corpus (`data/synthetic/ldcc`). Open:
   - [ ] LDCC on real segments: NIPS has no paragraphs (GAPS Q16).
   - [ ] Speed: the factor (6.6) costs L · (K + N_s) logarithms per segment,
-        about 4× LDA per iteration on the synthetic corpus. Cache the log
+        about 4× LDA per iteration on the synthetic corpus and 6× on NIPS
+        (`eval/results/ldcc-nips.md`). Cache the log
         rising products per (count, group, t), or use log-gamma differences.
   - [ ] Recursive sub-sequences (sections, paragraphs, words) and the
         `ni` form of the grammar; the likelihood of a whole sub-sequence as
