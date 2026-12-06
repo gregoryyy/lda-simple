@@ -285,3 +285,4 @@ Ch. 5 and 9.
 | A12 | The query perplexity of a model with several parent instances of the visible edge (C3) is the geometric mean over the branches. | thesis Sec. 9.3.2 | |
 | A13 | A dependency group whose edges are touched only by topic and observed nodes needs no query sampling (ATM, ETT): its likelihood is computed directly from the trained parameters. | generalisation of the query-stateless rule (IDEA.md) | |
 | A14 | The LINQS Cora/Citeseer data (`data/linqs/`) may be redistributed with the repository: no licence is stated, and they are distributed for research and widely mirrored. | data/linqs/README.md | |
+| A15 | The samplers published in 2011 (`topics.cgen2011`) are an earlier state than the code of the thesis experiments: their defects would have prevented the hyperparameter estimation that the thesis reports. The fixed versions stand in until the owner's backups are compared. | owner, 2026-12-06 07:52; revival report Sec. 4.2 | |

@@ -78,9 +78,13 @@ also valid C.
 - [ ] Compare the parallel variants (`p`, `ip`) statistically (perplexity
       over seeds). They are not deterministic, so bitwise checks do not apply.
 - [ ] Topic quality (coherence) for the generated PAM4/HPAM samplers on NIPS.
-- [ ] The exact corpora of the thesis: 165-tag data, filtered NIPS corpus
-      (V = 9570) and the study's split. The owner is looking for the backup
-      (GAPS Q8, Q10). Then rerun `eval/run.sh` with them.
+- [ ] **When the owner's backups are at hand:**
+      - the exact corpora of the thesis: the 165-tag data, the filtered
+        NIPS corpus (V = 9570) and the study's split (GAPS Q8, Q10). Then
+        rerun `eval/run.sh` with them;
+      - the code of the thesis experiments. Compare it with the fixed 2011
+        samplers (`topics.cgen2011`) and with the regenerated ones, and
+        check the four `2026 fix` corrections against it (GAPS A15).
 - [ ] Until then, optionally: a split that keeps the authors of test
       documents in training, for ATM and ETT perplexities.
 - [ ] A benchmark harness (JMH) to replace the rough timings in `Compare`.

@@ -37,6 +37,11 @@ verbatim import, each marked `2026 fix` (GAPS Q3):
    the constant `L = 3`, so `gammasum` was 0. Before the fix, HPAM1 differed
    from its regeneration; with the fix, the two are identical.
 
+The defects show that the published 2011 code is not the final code of the
+thesis experiments, which reported estimated hyperparameters. The owner's
+backups of that code are to be compared with the fixed samplers once they
+are at hand (TODO).
+
 Runs stay below the hyperparameter burn-in (15 iterations), because the
 2011 estimator (damped, `DirichletEstimation`) differs from the regenerated
 one (`DirichletMap`). The regenerated samplers can damp like 2011 with

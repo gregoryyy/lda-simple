@@ -194,6 +194,29 @@ verbatim import and marked `2026 fix`:
 
 Defects 2 and 3 were latent: they could only show once defect 1 was fixed.
 
+**What the defects mean.** Defect 1 alone would have kept the hyperparameter
+estimation from ever running, and defect 2 would have crashed it, yet the
+thesis reports estimated hyperparameters. So the code published in 2011 is
+not the final code used for the thesis experiments. That code exists in the
+author's backups, which are not at hand. Until they are, the fixed samplers
+stand in for it. When the backups are found, the experiment code will be
+compared with the fixed samplers and with the regenerated ones.
+
+A second review of the ten samplers found nothing else that changes results.
+Three things look like defects but are not:
+
+* **Unused topic rows.** The hPAM selectors (`k = 1 + x`, `k = 1 + X + y`,
+  for x, y ≥ 1) never use rows 1 and X + 1 of φ. These rows stay empty and
+  affect neither sampling, nor the β estimate, nor the likelihood.
+* **Damping only below 2.** Damping is applied only while the first
+  hyperparameter element is below 2. This is a design choice, not a defect.
+* **Unlocked reads in the parallel variants.** The topic–word counts are
+  read without locks. This is the approximate parallel scheme of thesis
+  Sec. 8.3.
+
+The generated scripts reproduce all three, as required for bitwise
+equivalence.
+
 ### 4.3 Coverage of the generator
 
 The table lists every model with a script, its size, and the size of the

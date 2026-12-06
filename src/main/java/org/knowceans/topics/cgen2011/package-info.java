@@ -12,7 +12,10 @@
  * iteration counter shadowed in {@code run()} (so {@code estAlpha} never ran),
  * the size of the k-to-j maps and the hyperparameter sums in {@code
  * estAlpha}, and HPAM1's {@code gammasum} computed before the constant
- * {@code L}. The serial samplers are the references of the bitwise
+ * {@code L}. The defects show that this published code is not the final code
+ * of the thesis experiments (which report estimated hyperparameters); that
+ * code is in the author's backups and is to be compared later. The serial
+ * samplers are the references of the bitwise
  * equivalence test of the regenerated samplers ({@code
  * org.knowceans.mixnet.eval.Compare}).
  */
