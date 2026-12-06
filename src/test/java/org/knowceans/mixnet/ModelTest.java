@@ -74,13 +74,37 @@ class ModelTest {
 
     /** scripts of thesis Fig. 6.6 that need structures not generated yet, with the structure they need */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({"atm.mxn, N2", "ldcc.mxn, E1S", "slda.mxn, N5", "mmlda.mxn, E2",
-        "bilda.mxn, C2B over roots", "srcm.mxn, C5"})
+    @org.junit.jupiter.params.provider.CsvSource({"ldcc.mxn, E1S", "slda.mxn, N5", "bilda.mxn, C2B over roots"})
     void pendingModelsParseAndNameTheirStructure(String model, String structure) throws Exception {
         var script = ScriptParser.parse(Path.of("models", model));
         assertNotNull(script.name());
         var e = assertThrows(UnsupportedStructureException.class, () -> Analyzer.analyse(script));
         assertEquals(structure, e.structure(), e.getMessage());
+    }
+
+    @Test
+    void nodeInstancesShareTheirStatistics() throws Exception {
+        // ETT1: theta used by words (x) and tags (xc), E2 branches of the author node
+        MixNet ett1 = load("ett1.mxn", Map.of());
+        var thetas = ett1.nodes().stream().filter(n -> n.param().equals("theta")).toList();
+        assertEquals(2, thetas.size());
+        assertEquals(thetas.get(0).counts(), thetas.get(1).counts());
+        assertEquals(List.of("words", "tags"), ett1.sequences().stream().map(MixNet.Sequence::label).toList());
+        assertEquals(List.of(List.of("x", "z"), List.of("xc", "y")), ett1.groups().stream().map(MixNet.Group::edges)
+            .toList());
+        assertEquals("eta", ett1.edge("x").filter());
+        // ETT2: u filtered by the tags of the document, sampled jointly with x and z (10.11)
+        MixNet ett2 = load("ett2.mxn", Map.of());
+        assertEquals(List.of(List.of("x", "z", "u")), ett2.groups().stream().map(MixNet.Group::edges).toList());
+        assertEquals("tagset", ett2.edge("u").filter());
+        // ETT3: C3A, two instances of phi emit w; the sampler splits into {x, zx} and {u, zu} (10.15)
+        MixNet ett3 = load("ett3.mxn", Map.of());
+        assertEquals(List.of(List.of("x", "zx"), List.of("u", "zu")), ett3.groups().stream()
+            .map(MixNet.Group::edges).toList());
+        assertTrue(ett3.edge("w").structure().contains("C3A"), ett3.edge("w").structure());
+        // SRCM: the coupled node phi2 is an instance of phi (C5)
+        MixNet srcm = load("srcm.mxn", Map.of());
+        assertEquals(2, srcm.nodes().stream().filter(n -> n.param().equals("phi")).count());
     }
 
     @Test

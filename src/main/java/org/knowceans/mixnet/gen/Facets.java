@@ -52,8 +52,10 @@ public final class Facets {
         return c.query() ? name + "q" : name;
     }
 
-    public String seqIndex(int i) {
-        return net.sequence().indices().get(i);
+    /** indices of the sequence an edge lies in (the first sequence for the root) */
+    public List<String> indices(String edge) {
+        String q = net.edge(edge).seq();
+        return (q == null ? net.sequence() : net.sequence(q)).indices();
     }
 
     /** loop variable for candidate values of a hidden edge */
@@ -69,9 +71,25 @@ public final class Facets {
         return n.kind() == NodeKind.SEQUENCE ? q(n.sums(), c) : n.sums();
     }
 
-    /** estimated parameter array of a node: topic nodes phi, query sequence nodes thetaq */
+    /** estimated parameter array of a node: topic nodes phi, query sequence nodes thetaq, observed eta / etaq */
     public String paramName(Node n, Ctx c) {
-        return n.kind() == NodeKind.SEQUENCE ? q(n.param(), c) : n.param();
+        return n.kind() == NodeKind.TOPIC ? n.param() : q(n.param(), c);
+    }
+
+    /** the primary instance of a parameter */
+    public Node node(String param) {
+        return net.nodes().stream().filter(n -> n.param().equals(param)).findFirst().orElseThrow();
+    }
+
+    /** candidate list of a filtered edge: the values of its observed parent, e.g. eta[m] */
+    public Expr list(Edge e, Ctx c) {
+        Node o = node(e.filter());
+        return idx(name(paramName(o, c)), k(o, c));
+    }
+
+    /** loop counter over the candidate list of a filtered edge */
+    public static String counter(String edge) {
+        return "i" + edge;
     }
 
     public boolean idle(Node n) {
@@ -106,9 +124,9 @@ public final class Facets {
         return token(e.var(), c);
     }
 
-    /** token access x[m][n] / xq[m][n] */
+    /** token access x[m][n] / xq[m][n], with the indices of the edge's sequence */
     public Expr token(String array, Ctx c) {
-        return idx(name(q(array, c)), net.sequence().indices().stream().map(i -> (Expr) name(i)).toList());
+        return idx(name(q(array, c)), indices(array).stream().map(i -> (Expr) name(i)).toList());
     }
 
     // ---- component selection g(.) and group selection f(.) -------------------
@@ -169,6 +187,7 @@ public final class Facets {
      * dropped if the component index does not depend on the group (C1A).
      */
     public Factor factor(Node n, Group g, Ctx c) {
+        if (n.observed()) return null; // uniform over the candidate list: constant
         Expr k = k(n, c), t = value(n.output(), c);
         if (c.query() && n.kind() == NodeKind.TOPIC) {
             return new Factor(n, idleGuard(n, idx(name(n.param()), k, t)), null);
@@ -190,6 +209,7 @@ public final class Facets {
     public static Expr weight(List<Factor> fs) {
         Expr acc = null;
         for (Factor f : fs) {
+            if (f == null) continue;
             acc = acc == null ? f.num() : mul(acc, f.num());
             if (f.den() != null) acc = div(acc, f.den());
         }
@@ -204,7 +224,7 @@ public final class Facets {
      * their shared rows are synchronised (syncMode 0).
      */
     public List<Stmt> update(Node n, int delta, Ctx c, boolean withSelect) {
-        if (c.query() && n.kind() == NodeKind.TOPIC) return List.of();
+        if (n.observed() || c.query() && n.kind() == NodeKind.TOPIC) return List.of();
         Expr k = k(n, c);
         List<Stmt> body = List.of(step(idx(name(countsName(n, c)), k, value(n.output(), c)), delta),
             step(idx(name(sumsName(n, c)), k), delta));
@@ -223,12 +243,37 @@ public final class Facets {
      * variable (root: m, hidden: hx); body is a function of the inner context
      */
     public List<Stmt> forAll(List<String> edges, Ctx c, Function<Ctx, List<Stmt>> body) {
+        return forAll(edges, c, false, body);
+    }
+
+    /**
+     * as {@link #forAll(List, Ctx, Function)}; with filtered, an edge with an
+     * observed parent runs over its candidate list only, e.g. the authors
+     * eta[m][ix] of the document
+     */
+    public List<Stmt> forAll(List<String> edges, Ctx c, boolean filtered, Function<Ctx, List<Stmt>> body) {
         if (edges.isEmpty()) return body.apply(c);
         Edge e = net.edge(edges.get(0));
+        if (filtered && e.filter() != null) {
+            String i = counter(e.var());
+            Expr list = list(e, c);
+            Ctx inner = c.bind(e.var(), idx(list, name(i)));
+            List<Stmt> rest = forAll(edges.subList(1, edges.size()), inner, true, body);
+            return List.of(new Stmt.For(i, lit(0), field(list, "length"), rest, null, null));
+        }
         String v = e.kind() == EdgeKind.ROOT ? e.var() : cand(e.var());
         Ctx inner = c.bind(e.var(), name(v));
-        List<Stmt> rest = forAll(edges.subList(1, edges.size()), inner, body);
+        List<Stmt> rest = forAll(edges.subList(1, edges.size()), inner, filtered, body);
         return List.of(new Stmt.For(v, lit(0), range(e, c), rest, null, null));
+    }
+
+    /**
+     * parameter of node n at the current values, for likelihoods (6.11): the
+     * estimate, or for an observed node the uniform weight 1 / |list|
+     */
+    public Expr param(Node n, Ctx c) {
+        if (n.observed()) return div(lit("1.0"), field(idx(name(paramName(n, c)), k(n, c)), "length"));
+        return idleGuard(n, idx(name(paramName(n, c)), k(n, c), value(n.output(), c)));
     }
 
     /** parameter estimate (6.9) for all components of n, as loops (getThetaEstimator facet) */

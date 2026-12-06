@@ -23,10 +23,10 @@ final class Latex {
     private Latex() {}
 
     static String fullConditional(MixNet net, Group g, Ctx c, List<Node> touched) {
-        String i = String.join("", net.sequence().indices());
+        MixNet.Sequence q = net.sequence(g.seq());
+        String i = String.join("", q.indices());
         String lhs = g.edges().stream().map(e -> e + "_{" + i + "}=" + e).collect(Collectors.joining(", "));
-        String cond = c.query() ? "\\vec " + net.visible().var() + "', \\cdot" : "\\vec " + net.visible().var()
-            + ", \\cdot";
+        String cond = c.query() ? "\\vec " + q.var() + "', \\cdot" : "\\vec " + q.var() + ", \\cdot";
         String rhs = touched.stream().map(n -> factor(n, g, c)).collect(Collectors.joining("\n    \\cdot "));
         return (c.query() ? "query conditional (6.10):\n" : "full conditional (6.5):\n") + "p(" + lhs + " | "
             + "\\vec h^{\\neg i}, " + cond + ") \\propto\n    " + rhs;
@@ -36,6 +36,7 @@ final class Latex {
         String k = n.custom() ? n.selector() : String.join(",", n.index());
         String t = n.output();
         String sup = "^{\\neg i}";
+        if (n.observed()) return "\\delta(" + t + " \\in \\vec " + n.param() + "_{" + k + "})";
         if (c.query() && n.kind() == NodeKind.TOPIC) return greek(n.param()) + "_{" + k + "," + t + "}";
         String h = greek(n.hyper().var());
         String ht = switch (n.hyper().shape()) {

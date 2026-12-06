@@ -3,9 +3,11 @@
  */
 package org.knowceans.mixnet.model;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
 import org.knowceans.mixnet.ir.Expr;
 import org.knowceans.mixnet.spec.Script;
@@ -14,12 +16,21 @@ import org.knowceans.mixnet.spec.Script;
  * Resolved network of mixed membership (NoMM): the semantic model the
  * inference engine works on (Heinrich 2012, Ch. 4, Fig. 6.4). Immutable; all
  * cross references are by variable name.
+ *
+ * <p>
+ * A {@link Node} is one <em>instance</em> of a mixture node: one network line
+ * with its inputs and one output. Instances of the same parameter share their
+ * count statistics. This one rule covers autonomous branches (E2: a node with
+ * several outputs drawn separately), coupled nodes (C5: {@code phi == phi2})
+ * and merged inputs in the C3A approximation (two instances emitting the same
+ * edge; Heinrich 2012, Eq. (10.14)). An edge with several parent instances
+ * gets the product of their factors in the full conditional.
  */
 public record MixNet(
     String name,
     String description,
     Options options,
-    Sequence sequence,
+    List<Sequence> sequences,
     List<Edge> edges,
     List<Node> nodes,
     List<Group> groups,
@@ -33,7 +44,9 @@ public record MixNet(
         /** components specific to sequence (document) items: counts re-estimated for query data */
         SEQUENCE,
         /** components shared across documents: parameters fixed for query data */
-        TOPIC
+        TOPIC,
+        /** observed parameters without prior (N2), read from data, e.g. the authors of a document */
+        OBSERVED
     }
 
     public enum HyperShape {
@@ -45,14 +58,26 @@ public record MixNet(
         GROUPED
     }
 
-    /** an edge: discrete variable transmitted between nodes */
-    public record Edge(String var, String label, Expr range, EdgeKind kind, String parent, List<String> children,
-        String structure) {
+    /**
+     * an edge: discrete variable transmitted between nodes. seq: the sequence
+     * whose tokens carry it (null for the root); parents: producing node
+     * instances (params); filter: the sparse observed node whose list gives its
+     * candidate values, or null
+     */
+    public record Edge(String var, String label, Expr range, EdgeKind kind, String seq, List<String> parents,
+        List<String> children, String filter, String structure) {
         public boolean hidden() { return kind == EdgeKind.HIDDEN; }
     }
 
-    /** the token sequence, e.g. words = w : m, n : M, w[m].length : W */
-    public record Sequence(String label, String var, List<String> indices, List<Expr> ranges, String total) {}
+    /**
+     * a token sequence, e.g. words = w : m, n : M, w[m].length : W. var is its
+     * visible edge; data the file suffix of its values for all but the first
+     * sequence, which is read as a corpus
+     */
+    public record Sequence(String label, String var, List<String> indices, List<Expr> ranges, String total,
+        String data) {
+        public String root() { return indices.get(0); }
+    }
 
     /** Dirichlet hyperparameter of a node */
     public record Hyper(String var, HyperShape shape, Expr groups, List<String> groupIndex, boolean fixed) {
@@ -60,17 +85,25 @@ public record MixNet(
     }
 
     /**
-     * a Dirichlet–multinomial mixture node (N1). deps: edges the component
-     * index depends on; index: explicit component index edges (null if a
-     * selector function is used); selector: custom selector variable and code.
+     * a node instance. deps: edges the component index depends on; index:
+     * explicit component index edges (null if a selector function is used);
+     * selector: custom selector variable and code; counts/sums: names of the
+     * shared statistics (null for observed nodes); primary: the first instance
+     * of its statistics, which declares and estimates them; hyper: null for
+     * observed nodes; data: the file suffix of an observed node's values
      */
     public record Node(String label, String param, List<Expr> componentDims, Expr range, List<String> deps,
         String output, List<String> index, String selector, String selectorCode, Hyper hyper, NodeKind kind,
-        String counts, String sums, String sel, String jsel, String structure) {
+        String counts, String sums, String sel, String jsel, String structure, String seq, boolean primary,
+        String data) {
 
         public boolean dependsOn(String edge) { return deps.contains(edge); }
 
+        public boolean involves(String edge) { return deps.contains(edge) || output.equals(edge); }
+
         public boolean custom() { return selector != null; }
+
+        public boolean observed() { return kind == NodeKind.OBSERVED; }
 
         /** total number of components (product of component dimensions) */
         public Expr components() {
@@ -79,8 +112,8 @@ public record MixNet(
         }
     }
 
-    /** a dependency group H^d of hidden edges sampled jointly (block Gibbs) */
-    public record Group(List<String> edges) {
+    /** a dependency group H^d of hidden edges sampled jointly (block Gibbs), all in one sequence */
+    public record Group(List<String> edges, String seq) {
         public String id() { return String.join("", edges); }
     }
 
@@ -96,20 +129,58 @@ public record MixNet(
             .orElseThrow(() -> new IllegalArgumentException("unknown edge " + var));
     }
 
-    public Optional<Node> producer(String edge) {
-        return nodes.stream().filter(n -> n.output().equals(edge)).findFirst();
+    public Sequence sequence(String var) {
+        return sequences.stream().filter(s -> s.var().equals(var)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("unknown sequence " + var));
     }
+
+    /** the first sequence, read from the corpus; its likelihood is the perplexity */
+    public Sequence sequence() { return sequences.get(0); }
 
     public List<Edge> hidden() { return edges.stream().filter(Edge::hidden).toList(); }
 
-    public Edge visible() { return edges.stream().filter(e -> e.kind() == EdgeKind.VISIBLE).findFirst().orElseThrow(); }
+    public List<Edge> hidden(String seq) { return edges.stream().filter(e -> e.hidden() && e.seq().equals(seq)).toList(); }
+
+    public Edge visible() { return visible(sequence().var()); }
+
+    public Edge visible(String seq) { return edge(sequence(seq).var()); }
 
     public Edge root() { return edges.stream().filter(e -> e.kind() == EdgeKind.ROOT).findFirst().orElseThrow(); }
 
-    /** nodes whose factor in the full conditional of group g varies with the group's values */
+    /** node instances whose output lies in the sequence */
+    public List<Node> nodes(String seq) { return nodes.stream().filter(n -> n.seq().equals(seq)).toList(); }
+
+    /** one instance per statistics (the primary ones), for declarations and estimation */
+    public List<Node> primaries() { return nodes.stream().filter(Node::primary).toList(); }
+
+    public List<Node> observed() { return nodes.stream().filter(n -> n.observed() && n.primary()).toList(); }
+
+    /** node instances whose factor in the full conditional of group g varies with the group's values */
     public List<Node> touched(Group g) {
-        return nodes.stream().filter(n -> g.edges().contains(n.output()) || g.edges().stream().anyMatch(n::dependsOn))
-            .toList();
+        return nodes.stream().filter(n -> g.edges().stream().anyMatch(n::involves)).toList();
+    }
+
+    /** the group an edge is sampled in */
+    public Group group(String edge) {
+        return groups.stream().filter(g -> g.edges().contains(edge)).findFirst().orElseThrow();
+    }
+
+    /**
+     * ancestor closure of a node instance: the instance and, recursively, the
+     * parents of its hidden inputs; the hidden edges to marginalise for its
+     * predictive distribution
+     */
+    public List<Node> ancestors(Node n) {
+        Set<Node> out = new LinkedHashSet<>();
+        List<Node> todo = new ArrayList<>(List.of(n));
+        while (!todo.isEmpty()) {
+            Node x = todo.remove(0);
+            if (!out.add(x)) continue;
+            for (String d : x.deps())
+                if (edge(d).hidden()) nodes.stream().filter(p -> p.output().equals(d)).forEach(todo::add);
+        }
+        // keep declaration order
+        return nodes.stream().filter(out::contains).toList();
     }
 
     /** generated class name, e.g. Hpam2ipGibbsSampler */

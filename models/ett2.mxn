@@ -1,0 +1,48 @@
+mixnet = ETT2
+
+description:
+	Expert-tag-topic model 2 (Heinrich 2012, Sec. 10.2, Fig. 10.4(b),
+	Eqs. (10.10), (10.11)). Coupled children (E3) with filtered parameters:
+	the word topic z generates the word and a tag u, which is confined to
+	the tags c_m of the document (u in c_m). Author x, topic z and tag u
+	of every word are sampled jointly. The tag filter is an observed
+	sparse node (N2) in parallel to the topic-tag node, so u has two
+	parents and its weight is the product of both. NIPS section labels
+	serve as tags (data/nips/nips.labels).
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	data.eta = authors
+	data.tagset = labels
+	iter = 100
+	iterq = 20
+
+nodes:
+	doc-author =	eta : M, A : sparse
+	author-topic =	theta : A, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+	topic-tag =		psi : K, C | gamma : 1
+	# filter: the tags of document m
+	doc-tags =		tagset : M, C : sparse
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+
+edges:
+words = w ::
+	document =		m : M
+	author =		x : A
+	topic =			z : K
+	tag =			u : C
+	word =			w : V
+
+network:
+	m >> eta >> x
+	x >> theta | alpha >> z
+	# E3: the topic feeds the word and the tag node
+	z >> phi | beta >> w
+	z >> psi | gamma >> u
+	# parameter filter: u in c_m
+	m >> tagset >> u

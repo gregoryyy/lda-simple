@@ -1,0 +1,51 @@
+mixnet = ETT1
+
+description:
+	Expert-tag-topic model 1 (Heinrich 2011b; Heinrich 2012, Sec. 10.2,
+	Fig. 10.4(a), Eq. (10.5)). Authors, tags and words: every word and every
+	tag of a document is assigned to one of its authors (observed author
+	lists a_m, structure N2), the author's topic distribution generates a
+	topic for the word and, in an autonomous branch, a topic for the tag
+	(E2A: the author-topic node has two instances that share their counts).
+	The study used 165 manual tags; here the NIPS section labels serve as
+	tags (data/nips/nips.labels, one per document).
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	data.eta = authors
+	data.c = labels
+	iter = 100
+	iterq = 20
+
+nodes:
+	# N2: observed sparse parameters, the author list of document m
+	doc-author =	eta : M, A : sparse
+	author-topic =	theta : A, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+	topic-tag =		psi : K, C | gamma : 1
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+	tags =			c : m, j : M, c[m].length : WC
+
+edges:
+words = w ::
+	document =		m : M
+	author =		x : A
+	topic =			z : K
+	word =			w : V
+tags = c ::
+	tagauthor =		xc : A
+	tagtopic =		y : K
+	tag =			c : C
+
+network:
+	# one author node for both sequences, two instances (E2)
+	m >> eta >> x, xc
+	# the author-topic node is used by words and tags (E2A): shared counts
+	x >> theta | alpha >> z
+	xc >> theta | alpha >> y
+	z >> phi | beta >> w
+	y >> psi | gamma >> c

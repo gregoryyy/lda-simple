@@ -1,0 +1,49 @@
+mixnet = ETT3
+
+description:
+	Expert-tag-topic model 3 (Heinrich 2011b; Heinrich 2012, Sec. 10.2,
+	Fig. 10.4(c), Eqs. (10.14), (10.15)). Authors and tags are both
+	observed inputs (N2): every word has an author x from a_m with topic
+	z(x) and a tag u from c_m with topic z(u). Both topics index the same
+	topic-word node (merged inputs, C3), whose counts add the contributions
+	of both branches. This is the C3A approximation of (10.14): the
+	sampler splits into one for {x, zx} and one for {u, zu}, and the
+	likelihood of a word is the geometric mean over both branches. NIPS
+	section labels serve as tags (data/nips/nips.labels).
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	data.eta = authors
+	data.tagset = labels
+	iter = 100
+	iterq = 20
+
+nodes:
+	doc-author =	eta : M, A : sparse
+	doc-tags =		tagset : M, C : sparse
+	author-topic =	theta : A, K | alpha : 1
+	tag-topic =		zeta : C, K | gamma : 1
+	topic-word =	phi : K, V | beta : 1
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+
+edges:
+words = w ::
+	document =		m : M
+	author =		x : A
+	tag =			u : C
+	authortopic =	zx : K
+	tagtopic =		zu : K
+	word =			w : V
+
+network:
+	m >> eta >> x
+	m >> tagset >> u
+	x >> theta | alpha >> zx
+	u >> zeta | gamma >> zu
+	# C3: both topics index phi; one node, two instances with shared counts
+	zx >> phi | beta >> w
+	zu >> phi | beta >> w

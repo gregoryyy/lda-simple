@@ -4,12 +4,13 @@ description:
 	Multi-multinomial LDA (Ramage et al. 2009; Heinrich 2012, Eq. (5.11),
 	Fig. 6.6). The document's topic distribution generates two autonomous
 	branches: topics x for its words and topics y for its tags (E2), which
-	are coupled only through theta. Needs E2 support and tag data.
+	are coupled only through theta. NIPS section labels serve as tags (data/nips/nips.labels).
 
 preferences:
 	K = 20
 	alpha = 0.1
 	corpus = nips/nips
+	data.t = labels
 	iter = 100
 	iterq = 20
 

@@ -78,6 +78,47 @@ class GeneratorTest {
         }
     }
 
+    /** models with side data (authors, tags) are set up by their generated factory create(filebase, ndocs, rand) */
+    static Stream<Arguments> sideDataVariants() {
+        return Stream.of("atm.mxn", "mmlda.mxn", "ett1.mxn", "ett2.mxn", "ett3.mxn").flatMap(m -> Stream.of(
+            Arguments.of(m, "0", "0", "0"), Arguments.of(m, "1", "0", "1"), Arguments.of(m, "0", "1", "1")));
+    }
+
+    @ParameterizedTest(name = "{0} indep={1} parallel={2} correct={3}")
+    @MethodSource("sideDataVariants")
+    void sideDataModelsRunAndStayConsistent(String model, String indep, String parallel, String correct)
+        throws Exception {
+        MixNet net = ModelTest.load(model, Map.of("indepSamplers", indep, "fastParallel", parallel,
+            "correctSamples", correct, "checkState", "1", "hyperBurnIn", "3", "K", "4"));
+        Class<?> c = MixNetKernelGenerator.compile(net.options().pkg() + "." + net.className(),
+            SamplerGenerator.generateSource(net));
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        Object s;
+        try {
+            s = c.getMethod("create", String.class, int.class, java.util.Random.class).invoke(null,
+                "data/nips/nips", 40, new CokusRandom(3));
+        } finally {
+            System.setOut(out);
+        }
+        c.getMethod("init").invoke(s);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after init");
+        c.getMethod("run", int.class).invoke(s, 6);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after run");
+        c.getMethod("initq").invoke(s);
+        c.getMethod("runq", int.class).invoke(s, 3);
+        double ppx = (Double) c.getMethod("ppx").invoke(s);
+        assertTrue(ppx > 1 && ppx < V, "perplexity " + ppx);
+    }
+
+    @Test
+    void coupledNodesCompile() throws Exception {
+        // SRCM (C5): no graph data in the repository, so only generation and compilation are checked
+        MixNet net = ModelTest.load("srcm.mxn", Map.of());
+        assertNotNull(MixNetKernelGenerator.compile(net.options().pkg() + "." + net.className(),
+            SamplerGenerator.generateSource(net)));
+    }
+
     @Test
     void reproducesReferenceSamplersBitForBit() throws Exception {
         for (Compare.Case k : Compare.CASES) {
