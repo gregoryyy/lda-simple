@@ -18,18 +18,41 @@ done; done
 
 | β | K | K1% | ILDA ppx | LDA ppx at K1% | LDA ppx at K | α | γ | ILDA s / it |
 |---|---|---|---|---|---|---|---|---|
-| 0.5 | 20.0 | 11.7 | 2096.95 | 2107.00 | pending | 1.03 | 3.18 | 0.28 |
-| 0.1 | 94.3 | 28.7 | 1788.55 | 1875.13 | pending | 2.36 | 13.09 | 0.65 |
+| 0.5 | 20.0 | 11.7 | 2096.95 | 2107.00 | 1983.33 | 1.03 | 3.18 | 0.28 |
+| 0.1 | 94.3 | 28.7 | 1788.55 | 1875.13 | 1651.74 | 2.36 | 13.09 | 0.65 |
 
 With β = 0.5, the value of Teh et al. (2006) for text, K settles at 18–22
 (11–12 above 1 %), and ILDA's perplexity equals that of LDA with that
-number of topics. β = 0.5 smooths each topic with half a count per term
+number of large topics. β = 0.5 smooths each topic with half a count per term
 over 13,649 terms, so the topics are broad. With β = 0.1, the topics are
 narrower: K1% is 27–30 and the perplexity about 15 % lower, below LDA at
-K1%. K itself is still growing at iteration 1000 (94–95, about 10 more per
+K1% (but not at K, below). K itself is still growing at iteration 1000 (94–95, about 10 more per
 200 iterations, down from 20–30 per 200 at iterations 200–600), with the
 added topics small; the chain has not converged in K, but K1%, α, γ and the
 perplexity have levelled off.
+
+**LDA at ILDA's full K is better.** With all K topics (α = ILDA's α / K,
+the same β), LDA reaches 1983 for β = 0.5 and 1652 for β = 0.1, 5 % and 8 %
+below ILDA. ILDA beats LDA only at K1%. Teh et al. (2006, Fig. 3) report
+the HDP at the perplexity of the best LDA, so this is a gap to explain, not
+an expected result. Candidates: ILDA puts most tokens into K1% topics and
+leaves the rest small (γ about 3 and 13), while symmetric LDA spreads the
+tokens over all K, so the models differ even at the same K; the query
+sampler folds in with the prior α τ_k, which is narrow for the small
+topics; and for β = 0.1 the chain is not converged in K (TODO, B1).
+
+LDA at ILDA's K (`LdaGibbs` on the same split, the seed's generator,
+1000 iterations, 20 query iterations; a scratch driver, not in the
+repository):
+
+| β | seed | K | α (total) | LDA ppx | LDA s / it |
+|---|---|---|---|---|---|
+| 0.5 | 1 | 22 | 1.06 | 1928.72 | 0.299 |
+| 0.5 | 3 | 20 | 1.00 | 2005.98 | 0.295 |
+| 0.5 | 5 | 18 | 1.03 | 2015.30 | 0.279 |
+| 0.1 | 1 | 94 | 2.36 | 1622.57 | 0.744 |
+| 0.1 | 3 | 94 | 2.36 | 1671.37 | 0.730 |
+| 0.1 | 5 | 95 | 2.37 | 1661.28 | 0.748 |
 
 ## The 2011 setting: K runs away
 

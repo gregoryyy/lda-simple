@@ -376,6 +376,24 @@ that of LDA with the same number of topics and hyperparameters
 topic's weight and, in addition, put all tokens into one topic at
 initialisation; both are fixed.
 
+On NIPS, one more defect showed, this time in the model settings rather
+than the code. The 2011 sampler estimated β by its MAP fixed point under a
+Gamma(0.1, 0.1) prior. The weight of a new topic, α τ_new / V, does not
+depend on β, while an existing topic's weight for a term it has not seen
+falls with β; a falling β therefore opens topics, and smaller topics lower
+the estimate of β further. K reached 1018 with β = 0.006 after 485
+iterations. Teh et al. (2006) keep the base measure fixed, and so does
+Teh's npbayes code, which the 2026 fixes now match at every step where the
+2011 code differed (`docs/teh-npbayes.md`); with Teh's settings on Teh's
+bars demo, all 10 bars are found in every seed. With β fixed at 0.5, K
+settles at 18–22 on NIPS, at the perplexity of LDA with the 11–12 topics
+that hold at least 1 % of the tokens; with β = 0.1, the topics are finer
+and the perplexity 15 % lower. LDA with ILDA's full number of topics is
+still 5–8 % better, which Teh et al. did not observe; the cause is open
+(`eval/results/ilda-nips.md`). The faster `IldaGibbs` (primitive arrays,
+`docs/accel.md`) made each of these runs take 5–10 minutes instead of
+hours.
+
 ## 5 Discussion
 
 * **What carried over from the thesis.** The typology and the generic full

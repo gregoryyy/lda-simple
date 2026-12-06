@@ -60,8 +60,14 @@ bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
 
 - [x] **B1 NIPS runs** (2026-12-06, `eval/results/ilda-nips.md`): three
       seeds of 1000 iterations with beta fixed at 0.5 and 0.1, against LDA
-      at ILDA's K1% and K. beta 0.5: K 18–22, the perplexity of LDA; beta
-      0.1: K1% 27–30, perplexity about 15 % lower, below LDA.
+      at ILDA's K1% and K. beta 0.5: K 18–22, the perplexity of LDA at K1%;
+      beta 0.1: K1% 27–30, perplexity about 15 % lower, below LDA at K1%.
+      LDA at ILDA's full K is 5–8 % better than ILDA.
+- [ ] **B1 gap to LDA at K:** find why LDA with ILDA's K beats ILDA on
+      NIPS (Teh et al. 2006 report the HDP at the best LDA). Check the query
+      sampler (fold-in with alpha tau_k against a flat prior over the
+      topics), LDA with ILDA's tau as an asymmetric prior, the bars runs
+      the same way, and longer ILDA chains.
 - [ ] **B1 on NIPS, beta 0.1:** K is still growing at iteration 1000 (94–95,
       about 10 per 200 iterations, small topics), while K1%, alpha, gamma and
       the perplexity have levelled off. Run longer (3000 iterations, now about

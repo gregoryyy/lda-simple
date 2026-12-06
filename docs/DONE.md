@@ -213,5 +213,6 @@
   every seed ([ilda-tehbars.md](../eval/results/ilda-tehbars.md)).
 - [ilda-nips.md](../eval/results/ilda-nips.md): three seeds of 1000
   iterations, 5–10 minutes each with the array version. β 0.5: K 18–22 at the
-  perplexity of LDA; β 0.1: K1% 27–30 at a 15 % lower perplexity, K still
-  growing slowly.
+  perplexity of LDA with K1% topics; β 0.1: K1% 27–30 at a 15 % lower
+  perplexity, K still growing slowly. LDA with ILDA's full K is 5–8 %
+  better than ILDA (open, TODO).

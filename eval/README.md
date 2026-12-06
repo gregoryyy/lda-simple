@@ -129,3 +129,19 @@ same 300 iterations give K1% = 11 and 20.7–20.9 (seeds 1, 3, 5).
 With 20 proposals per iteration (`evalIlda -PevalArgs="500 5 bars 0 1 20"`),
 all bars are still recovered, but the topics fragment (K1% 21.6 against
 11.0) at the same perplexity; merges are almost never accepted.
+
+**β fixed (2026 default).** The bars results above were made with the
+2011 estimate of β (now `--estimate-beta`); `IldaGibbs` keeps β fixed by
+default since the NIPS runs, where the estimate and K fed each other
+([../docs/teh-npbayes.md](../docs/teh-npbayes.md)).
+
+**Teh's bars demo:** [results/ilda-tehbars.md](results/ilda-tehbars.md).
+The corpus of Teh's npbayes demo (50 documents of 50 words, 1–3 bars each)
+with Teh's settings (β = 0.2 fixed, α and γ ~ Gamma(1, 1)): all 10 bars in
+every seed, K1% = 10.
+
+**NIPS:** [results/ilda-nips.md](results/ilda-nips.md). Three seeds of
+1000 iterations with β fixed, 5–10 minutes each. β = 0.5: K = 18–22,
+perplexity 2097 against 2107 for LDA with K1% topics. β = 0.1: K1% =
+27–30, perplexity 1789 against 1875, K still growing slowly. LDA with
+ILDA's full K is better in both (1983 and 1652), a gap still to explain.
