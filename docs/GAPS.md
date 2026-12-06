@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 07:42. Q1–Q7 and Q13–Q15 answered by the owner; Q8–Q12 are open.
+Status: 2026-12-06 07:41. Q1–Q7 and Q13–Q15 answered by the owner; Q8–Q12 are open.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 
@@ -193,8 +193,8 @@ with ChatGPT. The transcript is not in the repository.
   note on which model version was used. Then annotate each step with the
   kind of inference (recall, analogy, symbolic manipulation, generalisation,
   error).
-- **Answer** (2026-12-06 07:41, owner): "yes coming".
-- **Resolved** (2026-12-06 07:42, agent): the transcript is to be added as
+- **Answer** (2026-12-06 07:40, owner): "yes coming".
+- **Resolved** (2026-12-06 07:41, agent): the transcript is to be added as
   `docs/sessions/2026-04-chatgpt-derivation.md`; the annotation and the
   report section (revival report Sec. 6.5) wait for it. Tracked in TODO.
 
@@ -207,7 +207,7 @@ still say NoMM in places.
 - **Proposed:** use "mixture network" in prose (README, MODELS, IDEA) with
   "(NoMM in the thesis)" at first mention. Keep the names `mixnet` and
   `.mxn`, which already fit.
-- **Answer** (2026-12-06 07:36, owner): "yes".
+- **Answer** (2026-12-06 07:35, owner): "yes".
 - **Resolved** (2026-12-06 07:40, agent): "mixture network" is used in the
   prose of README, IDEA, MODELS, DONE, the revival report, the javadoc and
   the comments of the generated samplers, with the thesis term (network of
@@ -224,7 +224,7 @@ Ch. 5 and 9.
   `papers/mixture-networks/diagrams.py`. For LaTeX, generate the diagrams as
   Graphviz (`--diagram dot`) or TikZ. A venue or arXiv is the owner's
   decision.
-- **Answer** (2026-12-06 07:36, owner): "papers/".
+- **Answer** (2026-12-06 07:35, owner): "papers/".
 - **Resolved** (2026-12-06 07:40, agent): the paper stays in
   `papers/mixture-networks/`, in Markdown with generated diagrams, listed
   in `papers/README.md`. No venue for now.
