@@ -58,7 +58,8 @@ public class TopicRun {
             "  --top N         top terms printed per topic (default 10)", //
             "  --synth-K N     synthetic: number of bar topics, even (default 10)", //
             "  --synth-M N     synthetic: number of documents (default 1000)", //
-            "  --synth-N N     synthetic: words per document (default 200)"));
+            "  --synth-N N     synthetic: words per document (default 200)", //
+            "  --synth-seed N  synthetic: corpus seed, 0 = unseeded (default 4711)"));
     }
 
     public static void main(String[] args) {
@@ -70,7 +71,7 @@ public class TopicRun {
         Integer K = null;
         Double alpha = null;
         double beta = 0.1, gamma = 1.5;
-        int synthK = 10, synthM = 1000, synthN = 200;
+        int synthK = 10, synthM = 1000, synthN = 200, synthSeed = 4711;
 
         try {
             for (int i = 0; i < args.length; i++) {
@@ -100,6 +101,7 @@ public class TopicRun {
                 case "--synth-K": synthK = Integer.parseInt(v); break;
                 case "--synth-M": synthM = Integer.parseInt(v); break;
                 case "--synth-N": synthN = Integer.parseInt(v); break;
+                case "--synth-seed": synthSeed = Integer.parseInt(v); break;
                 default: throw new IllegalArgumentException("unknown option " + a);
                 }
             }
@@ -123,7 +125,8 @@ public class TopicRun {
         CorpusResolver resolver = null;
         boolean synthetic = filebase.equals("synthetic");
         if (synthetic) {
-            corpus = VisCorpus.generateLdaCorpus(synthK, synthM, synthN);
+            corpus = VisCorpus.generateLdaCorpus(synthK, synthM, synthN,
+                synthSeed != 0 ? new CokusRandom(synthSeed) : null);
             System.out.printf("synthetic bars corpus: %d topics, %d docs x %d words, V = %d%n",
                 synthK, synthM, synthN, corpus.getNumTerms());
         } else {

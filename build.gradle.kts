@@ -118,6 +118,15 @@ tasks.register<JavaExec>("evalSubSequences") {
     jvmArgs("-Xmx4g")
 }
 
+tasks.register<JavaExec>("evalIlda") {
+    group = "topics"
+    description = "ILDA (HDP) convergence runs against LDA (-PevalArgs=\"iter seeds [bars|corpus [docs]]\")"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.knowceans.topics.IldaRuns"
+    args((findProperty("evalArgs") as String? ?: "500 5").split(" "))
+    jvmArgs("-Xmx4g")
+}
+
 // API documentation of all sources, including the generated samplers: build/docs/javadoc
 tasks.javadoc {
     source(sourceSets["generated"].allJava)

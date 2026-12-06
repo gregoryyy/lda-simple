@@ -33,7 +33,6 @@ import java.util.TreeSet;
 import org.knowceans.corpus.NumCorpus;
 import org.knowceans.corpus.VisCorpus;
 import org.knowceans.util.ArrayIo;
-import org.knowceans.util.ArrayUtils;
 import org.knowceans.util.CokusRandom;
 import org.knowceans.util.DirichletEstimation;
 import org.knowceans.util.IndexQuickSort;
@@ -242,6 +241,10 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	private List<int[]> nkt;
 	private List<Integer> nk;
 	private double[][] phi;
+	/**
+	 * 2026 fix: root weights of the active topics for querying, normalised
+	 */
+	private double[] tauq;
 	private int[][] z;
 	private int[][] zq;
 
@@ -258,6 +261,13 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	 * mean of the 2nd-level DP = sample from 1st-level DP
 	 */
 	private ArrayList<Double> tau;
+	/**
+	 * 2026 fix: mass of the new (unseen) topic of the root DP. The original
+	 * kept it in tau at list index K, which is also the id of a topic once
+	 * gaps exist (K active topics, ids up to K + gaps - 1): the new-topic mass
+	 * and a topic weight overwrote each other.
+	 */
+	private double tauNew;
 	/**
 	 * parameter of root base measure (= component Dirichlet)
 	 */
@@ -287,6 +297,16 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	private Random rand;
 	RandomSamplers samp;
 	private int iter;
+	/**
+	 * 2026 fix: iterations over all calls of run(); run() reset iter per call,
+	 * so chunked runs (run(50) repeatedly) never passed iter > 10 before the
+	 * 11th iteration of each chunk.
+	 */
+	private int iterTotal;
+	/**
+	 * 2026 fix: the original printed every iteration and every change of K.
+	 */
+	public boolean verbose = false;
 	/**
 	 * current number of non-empty components
 	 */
@@ -370,7 +390,9 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 			tau.add(1. / K);
 		}
 		// tau has one dimension more
-		tau.add(1. / K);
+		// tau.add(1. / K);
+		// 2026 fix: separate field; 1 / 0 for K = 0 was infinite
+		tauNew = fixedK ? 0 : K > 0 ? 1. / K : 1.;
 		pp = new double[K + ppstep];
 		// initialise (run without decrements because z[*][*] = -1)
 		run(1);
@@ -385,16 +407,30 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	 */
 	public void initq() {
 		// compute parameters
-		int Kg = K + kgaps.size();
-		phi = new double[Kg][V];
+		// int Kg = K + kgaps.size();
+		// phi = new double[Kg][V];
+		// 2026 fix: phi and the query counts are indexed by the position kk
+		// in kactive, as runq() and ppx() read them; the original indexed phi
+		// by topic id, which differs from kk once gaps exist.
+		phi = new double[K][V];
+		tauq = new double[K];
+		double tsum = 0;
 		for (int kk = 0; kk < K; kk++) {
 			int k = kactive.get(kk);
 			for (int t = 0; t < V; t++) {
-				phi[k][t] = (nkt.get(k)[t] + beta) / (nk.get(k) + V * beta);
+				phi[kk][t] = (nkt.get(k)[t] + beta) / (nk.get(k) + V * beta);
 			}
+			tauq[kk] = fixedK ? 1. / K : tau.get(k);
+			tsum += tauq[kk];
+		}
+		// 2026 fix: query prior alpha tau_k, the HDP predictive for a new
+		// document restricted to the known topics (the 2011 TODO in ppx());
+		// the original used a symmetric alpha per topic.
+		for (int kk = 0; kk < K; kk++) {
+			tauq[kk] /= tsum;
 		}
 		// allocate
-		nmkq = new int[Mq][Kg];
+		nmkq = new int[Mq][K];
 		zq = new int[Mq][];
 		Wq = 0;
 		// initialise
@@ -417,9 +453,11 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	 */
 	public void run(int niter) {
 
-		for (iter = 0; iter < niter; iter++) {
-			System.out.println(iter);
-			System.out.println(this);
+		for (iter = 0; iter < niter; iter++, iterTotal++) {
+			if (verbose) {
+				System.out.println(iterTotal);
+				System.out.println(this);
+			}
 			for (int m = 0; m < M; m++) {
 				for (int n = 0; n < w[m].length; n++) {
 					// sampling z
@@ -444,7 +482,8 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 					}
 					// likelihood of new component
 					if (!fixedK) {
-						pp[K] = alpha * tau.get(K) / V;
+						// pp[K] = alpha * tau.get(K) / V;
+						pp[K] = alpha * tauNew / V; // 2026 fix
 						psum += pp[K];
 					}
 					double u = rand.nextDouble();
@@ -467,19 +506,31 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 					} else {
 						assert (!fixedK);
 						z[m][n] = spawnTopic(m, t);
-						updateTau();
-						System.out.println("K = " + K);
+						// updateTau();
+						// 2026 fix: stick-breaking of the new-topic mass
+						// instead of resampling all of tau, which costs a
+						// pass over all tokens per new topic (Teh+06)
+						double b = samp.randBeta(1, gamma);
+						tau.set(z[m][n], b * tauNew);
+						tauNew *= 1 - b;
+						if (verbose)
+							System.out.println("K = " + K);
 					}
 					// empty topic?
-					if (inited && nk.get(kold) == 0) {
+					// 2026 fix: with fixed K, topics stay even if empty
+					if (inited && !fixedK && nk.get(kold) == 0) {
 						// remove the object not the index
 						kactive.remove((Integer) kold);
 						kgaps.add(kold);
 						assert (Vectors.sum(nkt.get(kold)) == 0
 								&& nk.get(kold) == 0 && nmk[m].get(kold) == 0);
 						K--;
-						System.out.println("K = " + K);
-						updateTau();
+						if (verbose)
+							System.out.println("K = " + K);
+						// updateTau();
+						// 2026 fix: the weight returns to the new-topic mass
+						tauNew += tau.get(kold);
+						tau.set(kold, 0.);
 					}
 				} // n
 			} // m
@@ -489,7 +540,11 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 			if (!fixedK) {
 				updateTau();
 			}
-			if (iter > 10 && !fixedHyper) {
+			// if (iter > 10 && !fixedHyper) {
+			// 2026 fix: cumulative count; with fixed K, there are no tables
+			// for alpha and gamma (T = 0 made the gamma shape of alpha
+			// negative and alpha 0), so only beta is estimated
+			if (iterTotal >= 10 && !fixedHyper) {
 				updateHyper();
 			}
 		} // i
@@ -513,7 +568,8 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 					// compute weights
 					double psum = 0;
 					for (int kk = 0; kk < K; kk++) {
-						pp[kk] = (nmkq[m][kk] + alpha) * phi[kk][t];
+						// pp[kk] = (nmkq[m][kk] + alpha) * phi[kk][t];
+						pp[kk] = (nmkq[m][kk] + alpha * tauq[kk]) * phi[kk][t];
 						psum += pp[kk];
 					}
 					// sample
@@ -587,9 +643,12 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		// reorder and weed out empty count arrays
 		IndexQuickSort.reorder(nk, knew2k);
 		IndexQuickSort.reorder(nkt, knew2k);
+		// 2026 fix: tau was not reordered with the counts
+		IndexQuickSort.reorder(tau, knew2k);
 		for (int i = 0; i < kgaps.size(); i++) {
 			nk.remove(nk.size() - 1);
 			nkt.remove(nkt.size() - 1);
+			tau.remove(tau.size() - 1);
 		}
 		for (int m = 0; m < M; m++) {
 			IndexQuickSort.reorder(nmk[m], knew2k);
@@ -639,7 +698,8 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 			int k = kactive.get(kk);
 			tau.set(k, tt[kk]);
 		}
-		tau.set(K, tt[K]);
+		// tau.set(K, tt[K]);
+		tauNew = tt[K]; // 2026 fix
 	}
 
 	/**
@@ -647,7 +707,8 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	 * hyperparameter beta. Assumes that T is updated (by updateTau).
 	 */
 	private void updateHyper() {
-		for (int r = 0; r < R; r++) {
+		// 2026 fix: no tables with fixed K
+		for (int r = 0; r < (fixedK ? 0 : R); r++) {
 			// gamma: root level (Escobar+West95) with n = T
 			// (14)
 			double eta = samp.randBeta(gamma + 1, T);
@@ -670,10 +731,19 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 			// (47)
 			alpha = samp.randGamma(aalpha + T - qs, 1. / (balpha - qw));
 		}
-		int[] ak = (int[]) ArrayUtils.asPrimitiveArray(nk);
-		int[][] akt = new int[K][V];
-		for (int k = 0; k < K; k++) {
-			akt[k] = nkt.get(k);
+		// int[] ak = (int[]) ArrayUtils.asPrimitiveArray(nk);
+		// int[][] akt = new int[K][V];
+		// for (int k = 0; k < K; k++) {
+		// akt[k] = nkt.get(k);
+		// }
+		// 2026 fix: the active topics; the original took the first K ids,
+		// which include gaps (empty topics) and miss active topics above K
+		int[] ak = new int[K];
+		int[][] akt = new int[K][];
+		for (int kk = 0; kk < K; kk++) {
+			int k = kactive.get(kk);
+			ak[kk] = nk.get(k);
+			akt[kk] = nkt.get(k);
 		}
 		beta = DirichletEstimation
 				.estimateAlphaMap(akt, ak, beta, abeta, bbeta);
@@ -689,8 +759,11 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		double[][] thetaq = new double[Mq][K];
 		for (int m = 0; m < Mq; m++) {
 			for (int k = 0; k < K; k++) {
-				thetaq[m][k] = (nmkq[m][k] + alpha)
-						/ (wq[m].length + K * alpha);
+				// thetaq[m][k] = (nmkq[m][k] + alpha)
+				// / (wq[m].length + K * alpha);
+				// 2026 fix: prior alpha tau_k as in runq()
+				thetaq[m][k] = (nmkq[m][k] + alpha * tauq[k])
+						/ (wq[m].length + alpha);
 			}
 		}
 		// compute ppx
@@ -732,7 +805,40 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		return p;
 	}
 
-	// ////////////// output routines ////////////////
+	/**
+	 * @return token counts n_k of the active topics, in the order of getPhi()
+	 */
+	public int[] getTopicCounts() {
+		int[] c = new int[K];
+		for (int kk = 0; kk < K; kk++) {
+			c[kk] = nk.get(kactive.get(kk));
+		}
+		return c;
+	}
+
+	/**
+	 * @return total number of tables T of the last update of tau
+	 */
+	public double getTables() {
+		return T;
+	}
+
+	/**
+	 * @return alpha, beta, gamma
+	 */
+	public double[] getHyper() {
+		return new double[] { alpha, beta, gamma };
+	}
+
+	/**
+	 * @param fixed
+	 *            whether to keep alpha, beta and gamma fixed
+	 */
+	public void setFixedHyper(boolean fixed) {
+		fixedHyper = fixed;
+	}
+
+		// ////////////// output routines ////////////////
 
 	/**
 	 * assemble a string of overview information.

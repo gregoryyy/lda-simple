@@ -132,6 +132,13 @@ class InfiniteLDA:
         phi = self._phi_matrix()
         K = phi.shape[0]
         Mq = len(docs)
+        # 2026 fix: prior alpha tau_k (HDP predictive restricted to the known
+        # topics) instead of a symmetric alpha per topic
+        # (phi has the rows of kactive, in that order)
+        tauq = np.array([1.0 if self.fixedK else self.tau[k] for k in self.kactive],
+                        dtype=np.float64).reshape(-1)[:K]
+        tauq = tauq / max(tauq.sum(), 1e-300)
+        aq = self.alpha * tauq
         nmkq = np.zeros((Mq, K), dtype=np.int32)
         zq: List[np.ndarray] = []
         for m, w in enumerate(docs):
@@ -145,11 +152,11 @@ class InfiniteLDA:
                     k_old = zq[m][n]
                     nmkq[m, k_old] -= 1
                     # full conditional (fixed-K LDA form)
-                    p = (nmkq[m] + self.alpha) * phi[:, t]
+                    p = (nmkq[m] + aq) * phi[:, t]
                     k_new = _multinomial_sample(p)
                     zq[m][n] = k_new
                     nmkq[m, k_new] += 1
-        theta = (nmkq + self.alpha)
+        theta = (nmkq + aq)
         theta = theta / theta.sum(axis=1, keepdims=True)
         return theta, phi
 
@@ -180,10 +187,14 @@ class InfiniteLDA:
         for m in range(self.M):
             w = self.docs[m]
             for n, t in enumerate(w):
-                if self.K == 0 and not self.fixedK:
-                    k = self._spawn_topic()
-                else:
-                    k = np.random.randint(0, max(1, self.K))
+                if not self.fixedK:
+                    # 2026 fix: sequential draws from the full conditional, as
+                    # the Java init (run(1) without decrements); random draws
+                    # among K0 topics put all tokens into one topic for K0 <= 1,
+                    # which the sampler then has to split token by token
+                    self._gibbs_token(m, n, int(t))
+                    continue
+                k = np.random.randint(0, max(1, self.K))
                 self._assign(m, n, int(t), k)
 
     # ---------------------------
@@ -200,7 +211,9 @@ class InfiniteLDA:
                 (self.nkt[k][t] + self.beta) / (self.nk[k] + self.V * self.beta)
             )
         if not self.fixedK:
-            p[self.K] = self.alpha * self.tau[self.K] / self.V  # new-topic mass
+            # 2026 fix: the new-topic mass is the last element; tau[self.K] is a
+            # topic weight once gaps exist (ids beyond the number of active topics)
+            p[self.K] = self.alpha * self.tau[-1] / self.V  # new-topic mass
         k_choice = _multinomial_sample(p)
         if k_choice < self.K:
             k_new = self.kactive[k_choice]
@@ -255,7 +268,11 @@ class InfiniteLDA:
             if k >= self.nmk[m].size:
                 self.nmk[m] = _pad_to(self.nmk[m], k + 1)
         if not self.fixedK and not initial:
-            self._update_tau()
+            # 2026 fix: stick-breaking of the new-topic mass (Teh et al. 2006)
+            # instead of resampling all of tau, a pass over all tokens per topic
+            b = _randbeta(1.0, self.gamma)
+            self.tau[k] = b * self.tau[-1]
+            self.tau[-1] *= 1.0 - b
         return k
 
     def _retire_topic(self, k: int):
@@ -270,7 +287,9 @@ class InfiniteLDA:
                 self.nmk[m][k] = 0
         self.kgaps.append(k)
         if not self.fixedK:
-            self._update_tau()
+            # 2026 fix: the weight returns to the new-topic mass
+            self.tau[-1] += self.tau[k]
+            self.tau[k] = 0.0
 
     # ---------------------------
     # Root weights and hyperparameters
