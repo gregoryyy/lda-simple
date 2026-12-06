@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 07:40. Q1–Q7, Q14 and Q15 answered by the owner; Q8–Q13 are open.
+Status: 2026-12-06 07:42. Q1–Q7 and Q13–Q15 answered by the owner; Q8–Q12 are open.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 
@@ -193,7 +193,10 @@ with ChatGPT. The transcript is not in the repository.
   note on which model version was used. Then annotate each step with the
   kind of inference (recall, analogy, symbolic manipulation, generalisation,
   error).
-- **Answer:**
+- **Answer** (2026-12-06 07:41, owner): "yes coming".
+- **Resolved** (2026-12-06 07:42, agent): the transcript is to be added as
+  `docs/sessions/2026-04-chatgpt-derivation.md`; the annotation and the
+  report section (revival report Sec. 6.5) wait for it. Tracked in TODO.
 
 ### Q14. Should "mixture network" replace "NoMM" in the code and docs as well?
 

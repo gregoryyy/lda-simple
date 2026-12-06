@@ -72,6 +72,8 @@ also valid C.
       the generated samplers), like the 2011 preview on arbylon.net, once the
       repository is public (GAPS Q7).
 - [ ] Convert `papers/revival-2026.md` into a LaTeX report (GAPS Q12).
-- [ ] Revival report Sec. 6.5: the prompting study of the thesis equations,
-      once the April 2026 transcript is available (GAPS Q13).
+- [ ] Revival report Sec. 6.5: the prompting study of the thesis equations.
+      The owner is providing the April 2026 transcript (GAPS Q13); add it as
+      `docs/sessions/2026-04-chatgpt-derivation.md`, annotate each step by
+      kind of inference, then write the section.
 - [ ] Mixture-networks paper: Graphviz/TikZ diagrams for a LaTeX version.
