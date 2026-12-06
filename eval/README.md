@@ -70,3 +70,25 @@ The author models (ATM, ETT1–3) have no document-level state. Their query
 perplexity depends only on the trained topics of the test documents'
 authors, many of whom have no training document under a document split
 (GAPS Q10).
+
+## 3 Sub-sequences: [results/ldcc-synthetic.md](results/ldcc-synthetic.md)
+
+`org.knowceans.mixnet.eval.SubSequenceRuns` (`./gradlew evalSubSequences`)
+generates LDCC (`models/ldcc.mxn`) and LDA with the same number of word
+topics (K = 10) in memory and trains both on the synthetic segmented corpus
+`data/synthetic/ldcc` (drawn from LDCC by `data/synthetic/ldcc.py`), for
+five seeds and 200 iterations. It reports the held-out perplexity of both
+and the purity of LDCC's segment topics against the true ones.
+
+LDCC recovers the segment topics (mean purity 0.992) and reaches a
+perplexity of 27.0 against 49.9 for LDA, which ignores the segments. One
+LDCC iteration costs about 4 LDA iterations here, because the
+sub-sequence factor (6.6) takes logarithms over every segment for every
+segment topic (TODO).
+
+Seeds are odd and spaced by 2: `CokusRandom` seeds with `seed | 1`, so seeds
+2k and 2k + 1 give identical runs (GAPS A18).
+
+NIPS has no paragraphs (GAPS Q16). With `evalArgs="100 1 data/nips/nips 20
+10"`, it is cut into segments of 50 shuffled words, which carry no segment
+structure; this run measures the cost on a real corpus only.

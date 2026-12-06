@@ -27,9 +27,22 @@ final class Latex {
         String i = String.join("", q.indices());
         String lhs = g.edges().stream().map(e -> e + "_{" + i + "}=" + e).collect(Collectors.joining(", "));
         String cond = c.query() ? "\\vec " + q.var() + "', \\cdot" : "\\vec " + q.var() + ", \\cdot";
-        String rhs = touched.stream().map(n -> factor(n, g, c)).collect(Collectors.joining("\n    \\cdot "));
+        String rhs = touched.stream().map(n -> net.aggregates(n, g) ? aggregate(n, c) : factor(n, g, c))
+            .collect(Collectors.joining("\n    \\cdot "));
         return (c.query() ? "query conditional (6.10):\n" : "full conditional (6.5):\n") + "p(" + lhs + " | "
             + "\\vec h^{\\neg i}, " + cond + ") \\propto\n    " + rhs;
+    }
+
+    /** sub-sequence factor (6.6): the segment's counts under the hyperparameters selected by the edge */
+    static String aggregate(Node n, Ctx c) {
+        String k = String.join(",", n.componentEdges());
+        String h = greek(n.hyper().var()), j = String.join(",", n.hyper().groupIndex());
+        String a = n.hyper().shape() == HyperShape.GROUPED ? h + "_{" + j + ",t}" : n.hyper().shape()
+            == HyperShape.VECTOR ? h + "_t" : h;
+        String as = n.hyper().shape() == HyperShape.SCALAR ? org.knowceans.mixnet.ir.JavaRenderer.expr(n.range())
+            + " " + h : "\\sum_t " + a;
+        return "\\frac{\\prod_t \\prod_{c=0}^{n_{" + k + ",t}-1} (c + " + a + ")}{\\prod_{c=0}^{n_{" + k
+            + "}-1} (c + " + as + ")}";
     }
 
     static String factor(Node n, Group g, Ctx c) {

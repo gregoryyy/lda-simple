@@ -75,7 +75,7 @@ class ModelTest {
 
     /** scripts of thesis Fig. 6.6 that need structures not generated yet, with the structure they need */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({"ldcc.mxn, E1S", "slda.mxn, N5", "bilda.mxn, C2B over roots"})
+    @org.junit.jupiter.params.provider.CsvSource({"slda.mxn, N5", "bilda.mxn, C2B over roots"})
     void pendingModelsParseAndNameTheirStructure(String model, String structure) throws Exception {
         var script = ScriptParser.parse(Path.of("models", model));
         assertNotNull(script.name());
@@ -106,6 +106,26 @@ class ModelTest {
         // SRCM: the coupled node phi2 is an instance of phi (C5)
         MixNet srcm = load("srcm.mxn", Map.of());
         assertEquals(2, srcm.nodes().stream().filter(n -> n.param().equals("phi")).count());
+    }
+
+    @Test
+    void subSequences() throws Exception {
+        // LDCC: words are a sub-sequence of the latent segments (E1S); y and z are sampled separately
+        MixNet ldcc = load("ldcc.mxn", Map.of());
+        assertEquals(List.of("m", "s", "n"), ldcc.sequence("w").indices());
+        assertEquals("y", ldcc.sequence("w").parent());
+        assertTrue(ldcc.sequence("y").latent());
+        assertEquals("w", ldcc.sequence().var());
+        assertEquals(MixNet.EdgeKind.POSITION, ldcc.edge("s").kind());
+        assertEquals(MixNet.EdgeKind.HIDDEN, ldcc.edge("y").kind());
+        assertEquals(List.of(List.of("y"), List.of("z")), ldcc.groups().stream().map(MixNet.Group::edges).toList());
+        MixNet.Node thetay = ldcc.nodes().get(1);
+        assertEquals(NodeKind.SEQUENCE, thetay.kind());
+        assertEquals(List.of("s", "y"), thetay.deps());
+        assertEquals(List.of("s"), thetay.componentEdges());
+        assertTrue(ldcc.aggregates(thetay, ldcc.group("y")));
+        assertFalse(ldcc.aggregates(thetay, ldcc.group("z")));
+        assertTrue(ldcc.edge("z").structure().contains("E1S"), ldcc.edge("z").structure());
     }
 
     @Test

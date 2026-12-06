@@ -77,6 +77,7 @@ public final class SamplerGenerator {
         List<String> imports = new ArrayList<>(List.of("java.util.Random", "org.knowceans.corpus.NumCorpus",
             "org.knowceans.util.CokusRandom", "org.knowceans.util.DirichletMap", "org.knowceans.util.StopWatch"));
         if (sideData()) imports.add(2, "org.knowceans.corpus.SideData");
+        if (net.sequence().depth() > 1) imports.add(1, "org.knowceans.corpus.Segments");
         if (o.fastParallel()) imports.add("org.knowceans.util.ParallelFor");
         String ci = net.code().get("import");
         if (ci != null) ci.lines().map(String::strip).filter(l -> !l.isEmpty())
@@ -226,13 +227,32 @@ public final class SamplerGenerator {
         return List.copyOf(s);
     }
 
-    /** sequences after the first, read from side data files */
+    /** the observed sequences after the corpus sequence, read from side data files */
     List<Sequence> extraSeqs() {
-        return net.sequences().subList(1, net.sequences().size());
+        List<Sequence> qs = net.observedSequences();
+        return qs.subList(1, qs.size());
     }
 
     boolean sideData() {
-        return net.sequences().size() > 1 || !net.observed().isEmpty();
+        return !extraSeqs().isEmpty() || !net.observed().isEmpty();
+    }
+
+    /** array type of the tokens of a sequence: int[][] for (m, n), int[][][] for (m, s, n) */
+    static String tokenType(Sequence q) {
+        return "int" + "[]".repeat(q.depth() + 1);
+    }
+
+    /** the nodes whose sub-sequence factors (6.6) are precomputed, with their groups */
+    List<Node> aggregating() {
+        Set<Node> out = new LinkedHashSet<>();
+        for (Group g : net.groups())
+            for (Node n : net.touched(g)) if (net.aggregates(n, g)) out.add(n);
+        return List.copyOf(out);
+    }
+
+    Group aggregatingGroup(Node n) {
+        return net.groups().stream().filter(g -> net.touched(g).contains(n) && net.aggregates(n, g)).findFirst()
+            .orElseThrow();
     }
 
     static List<String> names(Expr e) {
@@ -278,10 +298,15 @@ public final class SamplerGenerator {
         for (var c : net.constants().entrySet())
             fs.add(new Decl.Field("constant dimension", "final", "int", c.getKey(), lit(c.getValue())));
         for (String r : hiddenRangeParams()) fs.add(new Decl.Field("hidden edge range", "", "int", r, null));
-        for (Sequence q : net.sequences()) {
+        for (Edge p : net.positions()) {
+            fs.add(new Decl.Field("position edge: " + p.label() + ", offsets of the documents", "", "int[]",
+                Facets.offsets(p.var()), null));
+            fs.add(new Decl.Field(null, "", "int[]", Facets.offsets(p.var()) + "q", null));
+        }
+        for (Sequence q : net.observedSequences()) {
             Edge v = net.visible(q.var());
-            fs.add(new Decl.Field("visible edge: " + v.label(), "", "int[][]", v.var(), null));
-            fs.add(new Decl.Field(null, "", "int[][]", v.var() + "q", null));
+            fs.add(new Decl.Field("visible edge: " + v.label(), "", tokenType(q), v.var(), null));
+            fs.add(new Decl.Field(null, "", tokenType(q), v.var() + "q", null));
             fs.add(new Decl.Field(null, "", "int", visRange(q), null));
         }
         for (Node n : net.observed()) {
@@ -293,8 +318,9 @@ public final class SamplerGenerator {
             fs.add(new Decl.Field("longest value list", "", "int", max(n), null));
         }
         for (Edge e : hidden) {
-            fs.add(new Decl.Field("hidden edge: " + e.label(), "", "int[][]", e.var(), null));
-            fs.add(new Decl.Field(null, "", "int[][]", e.var() + "q", null));
+            String type = tokenType(net.sequence(e.seq()));
+            fs.add(new Decl.Field("hidden edge: " + e.label(), "", type, e.var(), null));
+            fs.add(new Decl.Field(null, "", type, e.var() + "q", null));
         }
         for (Node n : net.primaries()) {
             if (n.observed()) continue;
@@ -312,6 +338,10 @@ public final class SamplerGenerator {
         for (Group g : net.groups())
             fs.add(new Decl.Field("sampling weights for " + String.join(", ", g.edges()), "",
                 "double" + "[]".repeat(g.edges().size() + (o.fastParallel() ? 1 : 0)), pp(g), null));
+        for (Node n : aggregating())
+            fs.add(new Decl.Field("sub-sequence factors (6.6) of " + n.param() + " over "
+                + f.aggregated(n, aggregatingGroup(n)), "", "double" + "[]".repeat(o.fastParallel() ? 2 : 1),
+                Facets.aggregateName(n), null));
         return fs;
     }
 
@@ -384,8 +414,16 @@ public final class SamplerGenerator {
         s.add(eval(call(name("corpus"), "split", lit(10), lit(1), name("rand"))));
         s.add(local("NumCorpus", "train", new Expr.Cast("NumCorpus", call(name("corpus"), "getTrainCorpus"))));
         s.add(local("NumCorpus", "test", new Expr.Cast("NumCorpus", call(name("corpus"), "getTestCorpus"))));
-        s.add(local("int[][]", vis.var(), call(name("train"), "getDocWords", name("rand"))));
-        s.add(local("int[][]", vis.var() + "q", call(name("test"), "getDocWords", name("rand"))));
+        Sequence cq = net.sequence();
+        if (cq.depth() > 1) {
+            s.add(comment("sub-sequences (E1S): the paragraphs of the corpus, or segments of segmentLength words"));
+            Expr len = lit(Integer.parseInt(net.script().pref("segmentLength", "0")));
+            s.add(local(tokenType(cq), vis.var(), call(name("Segments"), "of", name("train"), name("rand"), len)));
+            s.add(local(tokenType(cq), vis.var() + "q", call(name("Segments"), "of", name("test"), name("rand"), len)));
+        } else {
+            s.add(local("int[][]", vis.var(), call(name("train"), "getDocWords", name("rand"))));
+            s.add(local("int[][]", vis.var() + "q", call(name("test"), "getDocWords", name("rand"))));
+        }
         s.add(local("int", visRange(), call(name("corpus"), "getNumTerms")));
         if (sideData()) {
             s.add(comment("side data, one line of values per document, aligned with the split"));
@@ -434,8 +472,8 @@ public final class SamplerGenerator {
         hiddenRangeParams().forEach(r -> ps.add(new Param("int", r)));
         net.primaries().stream().filter(n -> n.kind() == NodeKind.TOPIC)
             .forEach(n -> ps.add(new Param("double", n.hyper().var())));
-        ps.add(new Param("int[][]", vis.var()));
-        ps.add(new Param("int[][]", vis.var() + "q"));
+        ps.add(new Param(tokenType(net.sequence()), vis.var()));
+        ps.add(new Param(tokenType(net.sequence()), vis.var() + "q"));
         ps.add(new Param("int", visRange()));
         for (Sequence q : extraSeqs()) {
             ps.add(new Param("int[][]", q.var()));
@@ -457,7 +495,7 @@ public final class SamplerGenerator {
         List<Stmt> s = new ArrayList<>(hook("constructor::start"));
         Expr self = name("this");
         for (Param p : ctorArgs())
-            if (p.type().equals("int") || p.type().startsWith("int[][]"))
+            if (p.type().equals("int") || p.type().startsWith("int[]"))
                 s.add(assign(field(self, p.name()), name(p.name())));
         s.add(comment("hyperparameters"));
         for (Node n : net.primaries()) {
@@ -483,12 +521,21 @@ public final class SamplerGenerator {
         s.add(comment("count tokens"));
         String M = JavaRenderer.expr(root.range());
         for (String sfx : List.of("", "q")) {
+            Ctx c = Ctx.of(sfx.isEmpty() ? Phase.TRAIN : Phase.QUERY, Location.CONSTRUCTOR, false);
             s.add(assign(name(M + sfx), field(name(vis.var() + sfx), "length")));
             for (Sequence q : net.sequences()) {
                 String W = q.total();
                 s.add(assign(name(W + sfx), lit(0)));
-                s.add(loop(root.var(), name(M + sfx), List.of(assign(name(W + sfx), "+=",
-                    field(idx(name(q.var() + sfx), name(root.var())), "length")))));
+                // positions of a super-sequence: offsets of the documents
+                Edge pos = net.positions().stream().filter(p -> p.seq().equals(q.var())).findFirst().orElse(null);
+                if (pos != null)
+                    s.add(assign(name(Facets.offsets(pos.var()) + sfx), newArray("int", name(M + sfx))));
+                List<Stmt> b = new ArrayList<>();
+                if (pos != null)
+                    b.add(assign(idx(name(Facets.offsets(pos.var()) + sfx), name(root.var())), name(W + sfx)));
+                b.add(assign(name(W + sfx), "+=", f.seqRange(q, q.depth(), c)));
+                for (int i = q.depth() - 1; i >= 1; i--) b = List.of(loop(q.indices().get(i), f.seqRange(q, i, c), b));
+                s.add(loop(root.var(), name(M + sfx), b));
             }
         }
         for (Node n : net.observed()) {
@@ -510,6 +557,12 @@ public final class SamplerGenerator {
             if (o.fastParallel()) dims.add(name("P"));
             g.edges().forEach(e -> dims.add(ppDim(e)));
             s.add(assign(name(pp(g)), new Expr.NewArray("double", dims)));
+        }
+        for (Node n : aggregating()) {
+            List<Expr> dims = new ArrayList<>();
+            if (o.fastParallel()) dims.add(name("P"));
+            dims.add(net.edge(f.aggregated(n, aggregatingGroup(n))).range());
+            s.add(assign(name(Facets.aggregateName(n)), new Expr.NewArray("double", dims)));
         }
         s.addAll(hook("constructor::end"));
         return new Method(null, List.of(), "public", null, cls, ctorArgs(), s);
@@ -537,12 +590,9 @@ public final class SamplerGenerator {
         for (Sequence q : net.sequences()) {
             List<Stmt> b = body.apply(q);
             if (b.isEmpty()) continue;
-            for (int i = q.indices().size() - 1; i >= 1; i--) {
-                Expr r = Expr.map(q.ranges().get(i), x -> x instanceof Expr.Name nm && nm.id().equals(q.var())
-                    ? name(Facets.q(q.var(), c)) : x);
-                b = List.of(new Stmt.For(q.indices().get(i), lit(0), r, b, null, "minor loop, sequence "
-                    + seqSuffix(q.var())));
-            }
+            for (int i = q.indices().size() - 1; i >= 1; i--)
+                b = List.of(new Stmt.For(q.indices().get(i), lit(0), f.seqRange(q, i, c), b, null, "minor loop, "
+                    + "sequence " + seqSuffix(q.var())));
             inner.addAll(b);
         }
         String comment = "major loop, sequence" + (net.sequences().size() > 1 ? "s " + net.sequences().stream()
@@ -570,10 +620,23 @@ public final class SamplerGenerator {
         String M = Facets.q(JavaRenderer.expr(root.range()), c);
         for (Edge e : hidden) {
             if (stateless(e.var(), c)) continue;
+            Sequence sq = net.sequence(e.seq());
             s.add(comment("hidden edge " + e.var()));
-            s.add(assign(name(Facets.q(e.var(), c)), new Expr.NewArray("int", java.util.Arrays.asList(name(M), null))));
-            s.add(loop(root.var(), name(M), List.of(assign(idx(name(Facets.q(e.var(), c)), name(root.var())),
-                newArray("int", field(idx(name(Facets.q(e.seq(), c)), name(root.var())), "length"))))));
+            List<Expr> dims = new ArrayList<>(List.of(name(M)));
+            for (int i = 0; i < sq.depth(); i++) dims.add(null);
+            s.add(assign(name(Facets.q(e.var(), c)), new Expr.NewArray("int", dims)));
+            // x[m] = new int[S_m]; for nested sequences x[m][s] = new int[N_ms]
+            List<Stmt> b = null;
+            for (int i = sq.depth(); i >= 1; i--) {
+                List<Expr> ix = sq.indices().subList(0, i).stream().map(v -> (Expr) name(v)).toList();
+                List<Expr> nd = new ArrayList<>(List.of(f.seqRange(sq, i, c)));
+                for (int j = i; j < sq.depth(); j++) nd.add(null);
+                List<Stmt> a = new ArrayList<>(List.of(assign(idx(name(Facets.q(e.var(), c)), ix),
+                    new Expr.NewArray("int", nd))));
+                if (b != null) a.add(loop(sq.indices().get(i), f.seqRange(sq, i, c), b));
+                b = a;
+            }
+            s.add(loop(root.var(), name(M), b));
         }
         if (q) {
             for (Node n : net.primaries()) {
@@ -681,16 +744,18 @@ public final class SamplerGenerator {
         for (String e : g.edges())
             if (net.edge(e).filter() != null) s.add(local("int", Facets.counter(e), null));
         if (o.correctSamples()) for (String e : stored) s.add(local("int", "o" + e, name(Facets.cand(e))));
+        List<Node> counted = touched.stream().filter(n -> !net.aggregates(n, g)).toList();
         s.add(comment("decrement counts"));
-        for (Node n : touched) s.addAll(f.update(n, -1, gc, true));
+        for (Node n : counted) s.addAll(f.update(n, -1, gc, true));
 
         s.add(comment("compute weights"));
         if (o.makeLatex()) s.add(blockComment(Latex.fullConditional(net, g, c, touched)));
         if (o.fastSerial()) s.add(comment("TODO fastSerial (Heinrich 2012, Ch. 8): bound-based serial sampling, "
             + "sort components by mass and stop early; state variables to be added manually"));
+        for (Node n : touched) if (net.aggregates(n, g)) s.addAll(f.aggregate(n, g, c));
         s.add(assign(name("psum"), lit(0)));
         List<Stmt> inner = new ArrayList<>();
-        for (Node n : touched) inner.addAll(f.select(n, gc));
+        for (Node n : counted) inner.addAll(f.select(n, gc));
         final Ctx wc = gc;
         List<Facets.Factor> fs = touched.stream().map(n -> f.factor(n, g, wc)).toList();
         inner.add(assign(ppCell, Facets.weight(fs)));
@@ -715,7 +780,7 @@ public final class SamplerGenerator {
         s.add(comment("assign topics"));
         for (String e : stored) s.add(assign(f.token(e, c), name(Facets.cand(e))));
         s.add(comment("increment counts"));
-        for (Node n : touched) s.addAll(f.update(n, 1, gc, true));
+        for (Node n : counted) s.addAll(f.update(n, 1, gc, true));
         return s;
     }
 
@@ -791,7 +856,7 @@ public final class SamplerGenerator {
                     String k2j = "k2j" + n.param();
                     s.add(local("int[]", k2j, newArray("int", n.components())));
                     s.add(eval(call(name("java.util.Arrays"), "fill", name(k2j), lit(-1))));
-                    s.addAll(f.forAll(n.deps(), c, ic -> {
+                    s.addAll(f.forAll(n.componentEdges(), c, ic -> {
                         List<Stmt> b = new ArrayList<>(f.select(n, ic));
                         b.add(assign(idx(name(k2j), f.k(n, ic)), f.j(n, ic)));
                         return b;

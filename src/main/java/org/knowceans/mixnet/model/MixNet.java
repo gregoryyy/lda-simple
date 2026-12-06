@@ -38,7 +38,13 @@ public record MixNet(
     Map<String, String> code,
     Script script) {
 
-    public enum EdgeKind { ROOT, HIDDEN, VISIBLE }
+    /**
+     * ROOT: the document index m; POSITION: the token index of a
+     * super-sequence, e.g. the segment s of LDCC, whose value is the flat
+     * position of the token (offset of its document plus s); HIDDEN and
+     * VISIBLE: hidden variables and observed data
+     */
+    public enum EdgeKind { ROOT, POSITION, HIDDEN, VISIBLE }
 
     public enum NodeKind {
         /** components specific to sequence (document) items: counts re-estimated for query data */
@@ -71,12 +77,22 @@ public record MixNet(
 
     /**
      * a token sequence, e.g. words = w : m, n : M, w[m].length : W. var is its
-     * visible edge; data the file suffix of its values for all but the first
-     * sequence, which is read as a corpus
+     * visible edge; data the file suffix of its values for all but the corpus
+     * sequence. A sub-sequence (E1S, {@code words = w : m, n in s : ...})
+     * runs inside the tokens of its super-sequence (parent): its indices and
+     * ranges are those of the parent followed by its own, e.g. w[m][s][n]. A
+     * super-sequence is latent: its tokens are the sub-sequences, it has no
+     * data of its own, and its variable is a hidden edge (the segment topic y)
      */
     public record Sequence(String label, String var, List<String> indices, List<Expr> ranges, String total,
-        String data) {
+        String data, String parent, boolean latent) {
         public String root() { return indices.get(0); }
+
+        /** the index of the sequence's own tokens, e.g. n */
+        public String token() { return indices.get(indices.size() - 1); }
+
+        /** nesting depth: 1 for a plain sequence (m, n), 2 for a sub-sequence (m, s, n) */
+        public int depth() { return indices.size() - 1; }
     }
 
     /** Dirichlet hyperparameter of a node */
@@ -85,8 +101,11 @@ public record MixNet(
     }
 
     /**
-     * a node instance. deps: edges the component index depends on; index:
-     * explicit component index edges (null if a selector function is used);
+     * a node instance. deps: edges the factor depends on, the component index
+     * and the hyperparameter group index (the latter may be an edge of a
+     * super-sequence outside the component index, as the segment topic y in
+     * LDCC's alpha[y]); index: explicit component index edges (null if a
+     * selector function is used);
      * selector: custom selector variable and code; counts/sums: names of the
      * shared statistics (null for observed nodes); primary: the first instance
      * of its statistics, which declares and estimates them; hyper: null for
@@ -104,6 +123,9 @@ public record MixNet(
         public boolean custom() { return selector != null; }
 
         public boolean observed() { return kind == NodeKind.OBSERVED; }
+
+        /** the edges that enumerate the components: the component index, or the inputs of a selector */
+        public List<String> componentEdges() { return index != null ? index : deps; }
 
         /** total number of components (product of component dimensions) */
         public Expr components() {
@@ -134,8 +156,32 @@ public record MixNet(
             .orElseThrow(() -> new IllegalArgumentException("unknown sequence " + var));
     }
 
-    /** the first sequence, read from the corpus; its likelihood is the perplexity */
-    public Sequence sequence() { return sequences.get(0); }
+    /** the corpus sequence: the first sequence with data; its likelihood is the perplexity */
+    public Sequence sequence() { return sequences.stream().filter(q -> !q.latent()).findFirst().orElseThrow(); }
+
+    /** the sequences with data of their own (not latent super-sequences) */
+    public List<Sequence> observedSequences() { return sequences.stream().filter(q -> !q.latent()).toList(); }
+
+    /** whether sequence sub is a (possibly indirect) sub-sequence of sequence sup */
+    public boolean nestedIn(String sub, String sup) {
+        for (String p = sequence(sub).parent(); p != null; p = sequence(p).parent())
+            if (p.equals(sup)) return true;
+        return false;
+    }
+
+    /**
+     * whether node instance n aggregates a sub-sequence for group g (E1S,
+     * Heinrich 2012, Eq. 6.6): its output lies in a sub-sequence of the
+     * group's sequence, so one value of the group's edges (the segment topic)
+     * weighs all tokens of the sub-sequence at once, and sampling the group
+     * leaves the node's counts unchanged
+     */
+    public boolean aggregates(Node n, Group g) {
+        return nestedIn(n.seq(), g.seq());
+    }
+
+    /** the position edges (token indices of super-sequences, e.g. s) */
+    public List<Edge> positions() { return edges.stream().filter(e -> e.kind() == EdgeKind.POSITION).toList(); }
 
     public List<Edge> hidden() { return edges.stream().filter(Edge::hidden).toList(); }
 
@@ -167,8 +213,10 @@ public record MixNet(
 
     /**
      * ancestor closure of a node instance: the instance and, recursively, the
-     * parents of its hidden inputs; the hidden edges to marginalise for its
-     * predictive distribution
+     * parents of the hidden edges of its component index; the hidden edges to
+     * marginalise for its predictive distribution. A hyperparameter group
+     * index outside the component index (E1S) is fixed by the state, not
+     * marginalised
      */
     public List<Node> ancestors(Node n) {
         Set<Node> out = new LinkedHashSet<>();
@@ -176,7 +224,7 @@ public record MixNet(
         while (!todo.isEmpty()) {
             Node x = todo.remove(0);
             if (!out.add(x)) continue;
-            for (String d : x.deps())
+            for (String d : x.componentEdges())
                 if (edge(d).hidden()) nodes.stream().filter(p -> p.output().equals(d)).forEach(todo::add);
         }
         // keep declaration order

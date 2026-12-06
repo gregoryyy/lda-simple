@@ -144,6 +144,34 @@ all keep fixed parameters for query documents carries no query state. When a
 whole group is of this kind, as in ATM and ETT, query sampling disappears
 and the held-out likelihood is computed directly.
 
+### 3.3 Sub-sequences
+
+In LDCC, every segment of a document has a segment topic $y_{m,s}$, and the
+words of the segment draw their topics $z_{m,s,n}$ from a distribution of
+the segment, whose prior is selected by $y_{m,s}$. The words are a
+sub-sequence of the segments (E1S). The thesis generator needed 151 lines of
+manual "sequence nesting" for this model (Fig. 6.6). The re-creation adds
+three things:
+
+* **Latent super-sequences.** `words = w : m, n in s` nests the words in
+  the segments. The segments have no data of their own: their tokens are
+  the sub-sequences, and their variable is the hidden segment topic.
+* **Position edges.** The segment index `s` is an edge whose value is the
+  segment's flat index, so a node can have one component per segment.
+* **Sequences are never joint.** $y$ and $z$ lie in different sequences
+  and are linked only through the hyperparameters (thesis Sec. 6.2). So
+  they are sampled separately, and the segment topic gets the
+  sub-sequence factor (6.6): the Dirichlet–multinomial likelihood of the
+  segment's word-topic counts under the prior that $y$ selects. The
+  generator computes it in log space, since a product over a whole segment
+  underflows.
+
+The earlier generated samplers stay identical. NIPS has no paragraphs, so a
+synthetic corpus drawn from LDCC (`data/synthetic/ldcc`) is the test: the
+generated sampler recovers the true segment topics with purity 0.99 and
+reaches a held-out perplexity of 27.0, against 49.9 for LDA with the same
+number of topics (`eval/results/ldcc-synthetic.md`).
+
 ## 4 Experiments
 
 All experiments use the NIPS 0–12 corpus of the repository: 1740 documents,
@@ -235,7 +263,8 @@ generated sampler, as non-blank, non-comment lines of Java:
 | ETT2 | N2, E3, parameter filter | 21 | 295 | none |
 | ETT3 | 2 × N2, C3A | 23 | 334 | none |
 | SRCM | C5, E2, two sequences | 23 | 377 | none (no data) |
-| LDCC, Bi-LDA, sLDA | E1S; several roots; N5/E4 | — | rejected | — |
+| LDCC | N1B, E1S (sub-sequences) | 19 | 413 | none |
+| Bi-LDA, sLDA | several roots; N5/E4 | — | rejected | — |
 
 In the thesis (Fig. 10.5), the generated ATM and ETT samplers needed 85–224
 lines of manual modifications. Those lines added parameter filtering (ETT2)
@@ -317,7 +346,6 @@ what the generator produces today. In total, 50+ tests.
   likelihood of a C3 output is the geometric mean over the branches (thesis
   Sec. 9.3.2).
 * **What is missing.** These are not implemented yet:
-  * sub-sequences (E1S, LDCC);
   * several roots (Bi-LDA);
   * aggregation and regression nodes (sLDA);
   * dense observed weights;
@@ -473,7 +501,7 @@ of. The planned outline:
 
 ```sh
 ./gradlew build                 # tests, including bitwise equivalence and consistency
-eval/run.sh 100                 # eval/results/equivalence.md, models.md, models-pam5.md
+eval/run.sh 100                 # eval/results/equivalence.md, models.md, models-pam5.md, ldcc-synthetic.md
 ./gradlew generateSamplers      # models/*.mxn -> src/generated/java
 ```
 

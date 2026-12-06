@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 07:52. All questions Q1–Q15 are answered; Q8 and Q10 wait for the owner's data.
+Status: 2026-12-06 08:30. Questions Q1–Q15 are answered; Q8 and Q10 wait for the owner's data. Q16 is open.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 
@@ -267,12 +267,29 @@ Ch. 5 and 9.
   `papers/mixture-networks/`, in Markdown with generated diagrams, listed
   in `papers/README.md`. No venue for now.
 
+### Q16. Is there a NIPS corpus with paragraph boundaries, or the LDCC data of the thesis?
+
+LDCC (sub-sequences, E1S) now generates (GAPS Q11). The plan was to use NIPS
+paragraphs as segments, but `data/nips/nips.corpus` has none: every line is
+one bag of words (the paragraph format of `NumCorpus`, which repeats
+`nterms term:count …` per paragraph, is not used). Word order is lost too,
+so segments cut from a document are random subsets of its words, and the
+segment topics carry no information beyond the document. Thesis Fig. 6.6
+lists LDCC among the generated models but reports no experiment.
+
+- **Proposed:** until real segments are available, test on the synthetic
+  corpus `data/synthetic/ldcc` (drawn from the model, with known segment
+  topics) and run NIPS with segments of 50 words for scale only. If the
+  backups have NIPS in paragraph format (or the full texts), add it as
+  `data/nips/nips-par.corpus` and run LDCC on it.
+- **Answer:** open.
+
 ## Assumptions
 
 | ID | Assumption | Basis | Correction |
 | --- | --- | --- | --- |
 | A1 | The target model list is the thesis's code-generator results (Fig. 6.6): LDA, ATM, LDCC, PAM4, PAM5, hPAM1, hPAM2, sLDA, MM-LDA, Bi-LDA and SRCM. | owner, "mxn files for lda and others"; thesis Fig. 6.6 | |
-| A2 | Scripts for unsupported structures follow the BNF of Fig. C.2 and the model equations of Ch. 4/5. They are drafts until the generator supports them. This applies in particular to the sub-sequence syntax `n in s` in `ldcc.mxn`, for which the BNF gives one example only. | thesis Fig. C.2, Eqs. (5.10)–(5.17) | |
+| A2 | Scripts for unsupported structures follow the BNF of Fig. C.2 and the model equations of Ch. 4/5. They are drafts until the generator supports them. The sub-sequence syntax `n in s` (one example in the BNF) is now supported; its reading is A16. | thesis Fig. C.2, Eqs. (5.10)–(5.17) | |
 | A3 | Regenerated samplers must equal the 2011 samplers bit for bit wherever the 2011 code is correct. Deviations are allowed only for documented 2011 defects. | eval/README.md | |
 | A4 | The 2011 samplers never estimated hyperparameters, because their `run()` declares a local `iter`. This is a defect, not a design choice. | 2011 sources, `cgen2011.*.run` | confirmed by Q3 answer; fixed 2026-12-06 |
 | A5 | The 2011 scripts `pam.mxn`, `hpam.mxn` and `hpam2.mxn` are kept unchanged, including `runModel = 1` in `hpam.mxn`. The build passes `--no-run` instead of editing them. | models/, build.gradle.kts | |
@@ -286,3 +303,6 @@ Ch. 5 and 9.
 | A13 | A dependency group whose edges are touched only by topic and observed nodes needs no query sampling (ATM, ETT): its likelihood is computed directly from the trained parameters. | generalisation of the query-stateless rule (IDEA.md) | |
 | A14 | The LINQS Cora/Citeseer data (`data/linqs/`) may be redistributed with the repository: no licence is stated, and they are distributed for research and widely mirrored. | data/linqs/README.md | |
 | A15 | The samplers published in 2011 (`topics.cgen2011`) are an earlier state than the code of the thesis experiments: their defects would have prevented the hyperparameter estimation that the thesis reports. The fixed versions stand in until the owner's backups are compared. | owner, 2026-12-06 07:52; revival report Sec. 4.2 | |
+| A16 | Sub-sequences are written as in `ldcc.mxn`: the super-sequence is declared first (`segments = y : m, s : M, w[m].length : S`) and is latent, since its tokens are the sub-sequences and its variable is a hidden edge. The sub-sequence follows with `n in s`. Its tokens are `w[m][s][n]`. The segment index `s` is declared as an edge and is a *position*: its value is the flat index of the segment, so a node has one component per segment (`thetay : S, K` with `s,y >> thetay[s]`). The thesis writes the component as (m, s) (Fig. 4.5(c)), which is the same. Only one level of nesting and the `in` form are supported (`ni` is rejected). | thesis Fig. C.2, Sec. 5.3.1, Eq. (6.6) | |
+| A17 | A corpus without paragraphs is cut into segments of `segmentLength` words after shuffling (`corpus.Segments`); a corpus in the paragraph format of `NumCorpus` uses its paragraphs. | Q16 | |
+| A18 | `CokusRandom` seeds its generator with `seed \| 1` (Knuth's seeding needs an odd start), so seeds 2k and 2k + 1 give identical runs. This is kept for bit-identity with the 2011 code; multi-seed evaluations use odd seeds spaced by 2. | `util.CokusRandom.setSeed` | |

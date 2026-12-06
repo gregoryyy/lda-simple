@@ -262,8 +262,9 @@ flowchart LR
 A *sub-sequence* edge (suffix S) emits a whole sequence of tokens from one
 parent value. In latent Dirichlet co-clustering (LDCC), every segment $s$ of
 a document draws a segment topic $y$, and the words of the segment draw
-their topics from a distribution selected by $(m, s)$ and grouped by $y$
-(`models/ldcc.mxn`):
+their topics from a distribution of the segment $(m, s)$ whose prior is
+selected by $y$ (`models/ldcc.mxn`). In the script, $s$ is the segment's
+position, so the node has one component per segment:
 
 <!-- diagram:ldcc -->
 ```mermaid
@@ -271,11 +272,10 @@ flowchart LR
   t_m(("m"))
   t_s(("s"))
   theta("θ[m] | δ")
-  thetay("θy[m,s] | α[y]")
+  thetay("θy[s] | α[y]")
   phi("φ[z] | β")
   t_w(("w"))
   t_m -- "m [M]" --> theta
-  t_m -- "m [M]" --> thetay
   t_s -- "s [S]" --> thetay
   theta -- "y [L]" --> thetay
   thetay -- "z [K]" --> phi
@@ -677,7 +677,7 @@ the generator supports them today.
 | `ett2.mxn` | expert–tag–topic 2 | N2, E3, filter | generated |
 | `ett3.mxn` | expert–tag–topic 3 | N2, C3A | generated |
 | `srcm.mxn` | simple relational component model (Sinkkonen et al. 2008) | E2, E3, C5 | generated (no data) |
-| `ldcc.mxn` | latent Dirichlet co-clustering (Shafiei & Milios 2006) | N1B, E1S | not yet |
+| `ldcc.mxn` | latent Dirichlet co-clustering (Shafiei & Milios 2006) | N1B, E1S | generated |
 | `bilda.mxn` | Bi-LDA (Porteous et al. 2008) | C2B, two roots | not yet |
 | `slda.mxn` | supervised LDA (Blei & McAuliffe 2007) | N5B, E4 | not yet |
 
@@ -726,7 +726,7 @@ flowchart LR
 ## 7 Outlook
 
 * **Coverage.** Scripts and generator support for N3, N4 and C4, which have
-  no script yet, and for E1S, several roots and N5/E4, which have scripts.
+  no script yet, and for several roots and N5/E4, which have scripts.
 * **The exact C3B weight** next to the C3A approximation.
 * **Non-parametric nodes**, so that the ILDA sampler of TN2011/1 becomes a
   generated model.

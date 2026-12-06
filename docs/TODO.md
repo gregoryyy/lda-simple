@@ -6,15 +6,22 @@ unsupported structures with a message instead of generating wrong code.
 ## Meta-sampler: model coverage (thesis typology, Ch. 4/5)
 
 Supported since 2026-12-06: N2 (sparse), E2, E3, C3 (C3A), C5, parameter
-filters and several sequences ([MODELS.md](MODELS.md)).
+filters, several sequences and sub-sequences E1S ([MODELS.md](MODELS.md)).
 
 **Next work package (GAPS Q11): all N and E structures except regression.**
 In order, each with a script, data and a `checkState` test:
 
-- [ ] **E1S sub-sequences** (`ldcc.mxn`): segment-level edges
-      (`w : m, n in s`), NIPS paragraphs as segments
-      (`NumCorpus.getDocParBounds`), the Gibbs term
-      $q(z, b_1 \oplus \dots \oplus b_N)$ (6.6).
+- [x] **E1S sub-sequences** (`ldcc.mxn`), done 2026-12-06: latent
+      super-sequences, position edges, the sub-sequence factor (6.6). Tested
+      on a synthetic segmented corpus (`data/synthetic/ldcc`). Open:
+  - [ ] LDCC on real segments: NIPS has no paragraphs (GAPS Q16).
+  - [ ] Speed: the factor (6.6) costs L · (K + N_s) logarithms per segment,
+        about 4× LDA per iteration on the synthetic corpus. Cache the log
+        rising products per (count, group, t), or use log-gamma differences.
+  - [ ] Recursive sub-sequences (sections, paragraphs, words) and the
+        `ni` form of the grammar; the likelihood of a whole sub-sequence as
+        one token (thesis footnote to (6.11)), needed where a sub-sequence
+        is the observed unit (SRCM links).
 - [ ] **Several observed leaves per token** (E3 on observed edges) and links
       as length-2 sub-sequences. Together with E1S they give the faithful
       SRCM (`srcm.mxn`) on Cora/Citeseer (`data/linqs/`, GAPS Q9). Compare

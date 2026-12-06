@@ -14,7 +14,8 @@ import org.knowceans.util.CokusRandom;
 
 /**
  * Training runs of the generated samplers ({@code org.knowceans.topics.cgen})
- * on the NIPS corpus: every sampler is set up by its factory
+ * on the NIPS corpus, or the corpus of the system property {@code corpus}
+ * (e.g. {@code -Dcorpus=data/synthetic/ldcc}): every sampler is set up by its factory
  * {@code create(filebase, ndocs, rand)} with the parameters of its script,
  * trained, and evaluated by the perplexity of the 10 % held-out documents
  * (6.11), before and after training.
@@ -36,9 +37,11 @@ public final class ModelRuns {
         long seed = args.length > 2 ? Long.parseLong(args[2]) : 4711;
         List<String> models = args.length > 3 ? List.of(args).subList(3, args.length) : MODELS;
         int niterq = 20;
+        String corpus = System.getProperty("corpus", "data/nips/nips");
         PrintStream out = System.out;
-        out.printf(Locale.ROOT, "Generated samplers on NIPS (%s documents, 90/10 split), %d iterations, %d query "
-            + "iterations, seed %d, parameters of the scripts%n%n", ndocs == 0 ? "all" : ndocs, niter, niterq, seed);
+        out.printf(Locale.ROOT, "Generated samplers on %s (%s documents, 90/10 split), %d iterations, %d query "
+            + "iterations, seed %d, parameters of the scripts%n%n", corpus.equals("data/nips/nips") ? "NIPS" : corpus,
+            ndocs == 0 ? "all" : ndocs, niter, niterq, seed);
         out.println("| sampler | ppx before | ppx after | s / iteration | state after training |");
         out.println("|---|---|---|---|---|");
         for (String m : models) {
@@ -49,8 +52,7 @@ public final class ModelRuns {
             double before, after;
             long t0, t1;
             try {
-                s = c.getMethod("create", String.class, int.class, Random.class).invoke(null, "data/nips/nips",
-                    ndocs, rand);
+                s = c.getMethod("create", String.class, int.class, Random.class).invoke(null, corpus, ndocs, rand);
                 c.getMethod("init").invoke(s);
                 before = query(c, s, niterq);
                 t0 = System.nanoTime();

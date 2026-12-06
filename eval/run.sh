@@ -2,6 +2,7 @@
 # Evaluation of the regenerated Gibbs meta-sampler (2026 revival).
 #   1. equivalence: regenerated samplers vs. the 2011 samplers and LdaGibbs, bit for bit
 #   2. training runs of the generated samplers on NIPS (all documents; PAM5 on a subset)
+#   3. sub-sequences: LDCC against LDA on the synthetic segmented corpus
 # Usage: eval/run.sh [iterations]   (from the repository root; results go to eval/results/)
 # Runs through Gradle, so that the Java 25 toolchain is used.
 set -euo pipefail
@@ -16,3 +17,5 @@ Hpam2iGibbsSampler AtmGibbsSampler MmldaGibbsSampler Ett1GibbsSampler Ett2GibbsS
   | tee eval/results/models.md
 # PAM5 samples (x, y, z) jointly over 20 x 20 x 20 values per token: a subset only
 ./gradlew -q evalModels -PevalArgs="20 300 4711 Pam5GibbsSampler" | tee eval/results/models-pam5.md
+echo "== sub-sequences (eval/results/ldcc-synthetic.md)"
+./gradlew -q evalSubSequences -PevalArgs="200 5" | tee eval/results/ldcc-synthetic.md

@@ -17,6 +17,7 @@
  * <tr><td>{@link Hpam1ipGibbsSampler}</td><td>HPAM1</td><td>{@code models/hpam.mxn}</td></tr>
  * <tr><td>{@link Hpam2iGibbsSampler}</td><td>HPAM2</td><td>{@code models/hpam2.mxn}</td></tr>
  * <tr><td>{@link LdaGibbsSampler}</td><td>LDA</td><td>{@code models/lda.mxn}</td></tr>
+ * <tr><td>{@link LdccGibbsSampler}</td><td>LDCC</td><td>{@code models/ldcc.mxn}</td></tr>
  * <tr><td>{@link MmldaGibbsSampler}</td><td>MMLDA</td><td>{@code models/mmlda.mxn}</td></tr>
  * <tr><td>{@link Pam5GibbsSampler}</td><td>PAM5</td><td>{@code models/pam.mxn}</td></tr>
  * <tr><td>{@link Pam4GibbsSampler}</td><td>PAM4</td><td>{@code models/pam4.mxn}</td></tr>

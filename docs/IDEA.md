@@ -153,7 +153,7 @@ compiler checks that every transformation is total (pattern-matching
   * Union-find over "a node selects with one hidden edge and emits another,
     or selects with several" gives the jointly sampled dependency groups
     (Sec. 4.5.1).
-  * Structures not supported yet (E1S, several roots, N5) are rejected with
+  * Structures not supported yet (several roots, N5) are rejected with
     their code instead of producing wrong code.
 * **Query-stateless edges, derived as a rule.** The 2011 query samplers never
   stored HPAM1's level edge `l`. The generalisation: in query mode, an edge
@@ -240,7 +240,8 @@ identical bit for bit.
   (`checkState`), and give finite perplexities (`GeneratorTest`).
 * With node instances, observed nodes and several sequences, ATM, MM-LDA,
   ETT1, ETT2, ETT3 and SRCM generate from scripts alone, with no manual
-  adjustment. The first five run on NIPS with its author and label data;
+  adjustment. With sub-sequences, so does LDCC (the thesis needed 151 lines
+  of manual "sequence nesting" for it, Fig. 6.6). The first five run on NIPS with its author and label data;
   [MODELS.md](MODELS.md) lists all models.
 * The comparison exposed defects in the 2011 samplers: a shadowed iteration
   counter, so hyperparameters were never estimated, and the latent errors

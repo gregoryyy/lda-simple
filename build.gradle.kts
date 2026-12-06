@@ -109,6 +109,15 @@ tasks.register<JavaExec>("evalModels") {
     jvmArgs("-Xmx4g")
 }
 
+tasks.register<JavaExec>("evalSubSequences") {
+    group = "mixnet"
+    description = "LDCC against LDA on the synthetic segmented corpus (-PevalArgs=\"iter seeds [corpus K L]\")"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.knowceans.mixnet.eval.SubSequenceRuns"
+    args((findProperty("evalArgs") as String? ?: "200 5").split(" "))
+    jvmArgs("-Xmx4g")
+}
+
 // API documentation of all sources, including the generated samplers: build/docs/javadoc
 tasks.javadoc {
     source(sourceSets["generated"].allJava)

@@ -29,7 +29,7 @@ F and G are research directions that use the rest.
 
 ## A Mixture-network structures (thesis Ch. 5 and 9)
 
-The generator supports N1, N2 (sparse), E1, E2, E3, C1, C2, C3A, C5,
+The generator supports N1, N2 (sparse), E1, E1S, E2, E3, C1, C2, C3A, C5,
 parameter filters and several sequences ([MODELS.md](MODELS.md)).
 
 **A1 Complete the typology.** Generate all structures of thesis Fig. 5.1
@@ -39,7 +39,7 @@ Cora/Citeseer as the first application:
 
 | structure | status | work |
 |---|---|---|
-| E1S sub-sequences | rejected | segment-level edges, token loops nested per segment, the Gibbs term $q(z, b_1 \oplus \dots \oplus b_N)$ (6.6) |
+| E1S sub-sequences | generated (LDCC, one nesting level) | recursive sub-sequences; the likelihood of a whole sub-sequence as one token; real segmented data (GAPS Q16) |
 | several roots, C2B | rejected | sequences indexed by tuples (user, movie), for Bi-LDA and the hidden relational model |
 | C3B (exact) | approximated by C3A | the case distinction for x = y (9.3.2) as an option next to C3A |
 | N2 dense | rejected | observed weights $a_{m,x}$ instead of uniform lists |

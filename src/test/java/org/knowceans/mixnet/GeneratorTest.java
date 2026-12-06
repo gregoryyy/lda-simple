@@ -111,6 +111,94 @@ class GeneratorTest {
         assertTrue(ppx > 1 && ppx < V, "perplexity " + ppx);
     }
 
+    /** sub-sequences (E1S): LDCC on the synthetic segmented corpus and on NIPS cut into segments of 50 words */
+    static Stream<Arguments> subSequenceVariants() {
+        return Stream.of("data/synthetic/ldcc", "data/nips/nips").flatMap(d -> Stream.of(
+            Arguments.of(d, "0", "0", "0"), Arguments.of(d, "1", "0", "1"), Arguments.of(d, "0", "1", "1")));
+    }
+
+    @ParameterizedTest(name = "{0} indep={1} parallel={2} correct={3}")
+    @MethodSource("subSequenceVariants")
+    void subSequenceModelRunsAndStaysConsistent(String data, String indep, String parallel, String correct)
+        throws Exception {
+        MixNet net = ModelTest.load("ldcc.mxn", Map.of("indepSamplers", indep, "fastParallel", parallel,
+            "correctSamples", correct, "checkState", "1", "hyperBurnIn", "3"));
+        Class<?> c = MixNetKernelGenerator.compile(net.options().pkg() + "." + net.className(),
+            SamplerGenerator.generateSource(net));
+        Object s = create(c, data, 40, 3);
+        c.getMethod("init").invoke(s);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after init");
+        c.getMethod("run", int.class).invoke(s, 6);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s), "after run");
+        c.getMethod("initq").invoke(s);
+        c.getMethod("runq", int.class).invoke(s, 3);
+        double ppx = (Double) c.getMethod("ppx").invoke(s);
+        assertTrue(ppx > 1 && ppx < V, "perplexity " + ppx);
+    }
+
+    /**
+     * LDCC recovers the segment topics of the synthetic corpus (data/synthetic/ldcc.py): the
+     * sampled segment topics y agree with the true ones up to relabelling (purity), and the
+     * held-out perplexity is below that of LDA, which ignores the segments
+     */
+    @Test
+    void subSequenceModelRecoversSegmentTopics() throws Exception {
+        MixNet ldcc = ModelTest.load("ldcc.mxn", Map.of());
+        Class<?> c = MixNetKernelGenerator.compile(ldcc.options().pkg() + "." + ldcc.className(),
+            SamplerGenerator.generateSource(ldcc));
+        Object s = create(c, "data/synthetic/ldcc", 0, 4711);
+        c.getMethod("init").invoke(s);
+        c.getMethod("run", int.class).invoke(s, 60);
+        c.getMethod("initq").invoke(s);
+        c.getMethod("runq", int.class).invoke(s, 20);
+        double ppxLdcc = (Double) c.getMethod("ppx").invoke(s);
+        Field yf = c.getDeclaredField("y");
+        yf.setAccessible(true);
+        int[][] y = (int[][]) yf.get(s);
+        // the training documents of the factory's split: same seed, same draws before the split
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        NumCorpus corpus = new NumCorpus("data/synthetic/ldcc.corpus");
+        System.setOut(out);
+        corpus.split(10, 1, new CokusRandom(4711));
+        int[] docs = corpus.getOrigDocIds()[0];
+        int[][] truth = org.knowceans.corpus.SideData.read("data/synthetic/ldcc.segtopics");
+        int[][] confusion = new int[5][5];
+        int segs = 0;
+        for (int m = 0; m < y.length; m++) {
+            assertEquals(truth[docs[m]].length, y[m].length, "segments of document " + docs[m]);
+            for (int j = 0; j < y[m].length; j++, segs++) confusion[y[m][j]][truth[docs[m]][j]]++;
+        }
+        int agree = 0;
+        for (int[] row : confusion) agree += Arrays.stream(row).max().orElse(0);
+        double purity = agree / (double) segs;
+        MixNet lda = ModelTest.load("lda.mxn", Map.of("K", "10", "corpus", "synthetic/ldcc"));
+        Class<?> cl = MixNetKernelGenerator.compile(lda.options().pkg() + "." + lda.className(),
+            SamplerGenerator.generateSource(lda));
+        Object sl = create(cl, "data/synthetic/ldcc", 0, 4711);
+        cl.getMethod("init").invoke(sl);
+        cl.getMethod("run", int.class).invoke(sl, 60);
+        cl.getMethod("initq").invoke(sl);
+        cl.getMethod("runq", int.class).invoke(sl, 20);
+        double ppxLda = (Double) cl.getMethod("ppx").invoke(sl);
+        System.out.printf("LDCC on synthetic segments: purity %.3f, perplexity %.2f (LDA %.2f)%n", purity, ppxLdcc,
+            ppxLda);
+        assertTrue(purity > 0.8, "purity " + purity);
+        assertTrue(ppxLdcc < ppxLda, "LDCC " + ppxLdcc + " vs LDA " + ppxLda);
+    }
+
+    /** the generated factory, with the corpus reader's progress output suppressed */
+    static Object create(Class<?> c, String data, int ndocs, long seed) throws Exception {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        try {
+            return c.getMethod("create", String.class, int.class, java.util.Random.class).invoke(null, data, ndocs,
+                new CokusRandom(seed));
+        } finally {
+            System.setOut(out);
+        }
+    }
+
     @Test
     void dampedHyperparameterEstimation() throws Exception {
         MixNet net = ModelTest.load("pam4.mxn", Map.of("hyperDamping", "0.5", "checkState", "1", "hyperBurnIn", "2"));

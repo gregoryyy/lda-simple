@@ -124,3 +124,29 @@
 - Mixture-network diagrams from scripts: `gen.Diagram`, via
   `MixNetKernelGenerator --diagram mermaid|dot`. These cover all 14
   scripts, including those the generator rejects.
+
+### 2026-12-06: sub-sequences (E1S) and LDCC
+
+- The generator supports sub-sequences (thesis Sec. 5.3.1, Eq. (6.6)), the
+  first item of the N/E work package (GAPS Q11):
+  - `words = w : m, n in s` nests a sequence in the tokens of a latent
+    super-sequence; tokens are `w[m][s][n]`;
+  - position edges (the segment `s`): one node component per segment, at
+    the flat index `soff[m] + s`;
+  - a hyperparameter group index outside the component index (`alpha[y]`
+    with `thetay[s]`);
+  - edges of different sequences are never sampled jointly (Sec. 6.2);
+  - the segment topic is sampled with the sub-sequence factor (6.6),
+    computed in log space; its LaTeX is in the kernel comment.
+  All earlier generated samplers are unchanged.
+- `corpus.Segments`: words per segment from the paragraphs of a corpus, or
+  segments of `segmentLength` words.
+- `models/ldcc.mxn` generates (`LdccGibbsSampler`). The synthetic corpus
+  `data/synthetic/ldcc` is drawn from LDCC with known segment topics
+  (`data/synthetic/ldcc.py`). On it, the generated sampler recovers the
+  segment topics (purity 0.99 over five seeds) and reaches a held-out
+  perplexity of 27.0 against 49.9 for LDA
+  ([eval/results/ldcc-synthetic.md](../eval/results/ldcc-synthetic.md),
+  `eval.SubSequenceRuns`).
+- Tests: LDCC in three option variants on the synthetic corpus and on NIPS
+  (`checkState`), and the recovery of the segment topics.

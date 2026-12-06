@@ -46,9 +46,9 @@ reports the revival and its experiments.
 | `src/main/python/` | Python/numpy port of the ILDA sampler |
 | `src/generated/java/` | samplers generated from `models/` by `./gradlew generateSamplers` |
 | `src/test/java/` | JUnit 5 tests: parser, analyser, every model × option variant, bitwise equivalence |
-| `models/` | mixture-network scripts (`.mxn`): the 11 models of the thesis's generator results (Fig. 6.6) and ETT1–3 of its case study (Ch. 10). 11 generate; `ldcc`, `bilda` and `slda` need structures not generated yet ([docs/MODELS.md](docs/MODELS.md)) |
+| `models/` | mixture-network scripts (`.mxn`): the 11 models of the thesis's generator results (Fig. 6.6) and ETT1–3 of its case study (Ch. 10). 12 generate; `bilda` and `slda` need structures not generated yet ([docs/MODELS.md](docs/MODELS.md)) |
 | `lib/` | binary libraries without a Maven coordinate (currently none, see `lib/README.md`) |
-| `data/` | NIPS 0–12 corpus with metadata, the Cora and Citeseer citation graphs (`linqs/`), and a toy corpus (berry95) |
+| `data/` | NIPS 0–12 corpus with metadata, the Cora and Citeseer citation graphs (`linqs/`), a synthetic segmented corpus (`synthetic/`), and a toy corpus (berry95) |
 | `eval/` | evaluation script and results (equivalence, training runs) |
 | `dist/` | runnable `lda-simple.jar`, built locally by `./gradlew dist` (not committed) |
 | `docs/` | [MODELS.md](docs/MODELS.md) (models and generation), [IDEA.md](docs/IDEA.md) (design), [ROAD.md](docs/ROAD.md) (long-term roadmap), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md), [GAPS.md](docs/GAPS.md) (questions for the owner, assumptions), [sessions/](docs/sessions/) (logs of the author's prompts) |
@@ -140,10 +140,10 @@ The generator handles these structures:
   C3A approximation) and coupled nodes (C5)
 * parameter filtering, e.g. a tag drawn from the document's tags
 * several token sequences per document
+* sub-sequences (E1S), e.g. the words of a document's segments in LDCC
 
 Instances of one node, one per network line and output, share their counts.
-A script that needs another structure (sub-sequences E1S, several roots,
-aggregation N5) parses, and the analyser rejects it with the code of that
+A script that needs another structure (several roots, aggregation N5) parses, and the analyser rejects it with the code of that
 structure. When `models/` is processed as a directory, such scripts are
 skipped with a note. [docs/MODELS.md](docs/MODELS.md) gives the models, the
 structures and the script language in full.
@@ -194,6 +194,8 @@ uv run --with numpy src/main/python/ilda_gibbs.py --corpus data/nips/nips --docs
   knowceans "svmlight" format (`nterms term:freq ...`). It comes with
   vocabulary, titles, authors, labels, volumes and citations (see
   `data/nips/readme.txt`).
+* `data/synthetic/`: a corpus with segments drawn from LDCC, with its true
+  segment topics (`ldcc.py`), for models with sub-sequences.
 * `data/berry95/`: a tiny toy corpus.
 * `data/linqs/`: the Cora and Citeseer citation graphs with word attributes
   (Sen & Getoor 2007). These are the data of the SRCM paper (Sinkkonen et

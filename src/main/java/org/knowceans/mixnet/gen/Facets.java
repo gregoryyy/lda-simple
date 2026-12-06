@@ -98,15 +98,35 @@ public final class Facets {
 
     // ---- sizes --------------------------------------------------------------
 
-    /** root (sequence) range names are data-dependent: M -> Mq for queries */
+    /**
+     * root and position range names are data-dependent: M -> Mq, S -> Sq for
+     * queries
+     */
     public Expr dataRange(Expr e, Ctx c) {
         if (!c.query()) return e;
-        Edge root = net.root();
-        return Expr.map(e, x -> x instanceof Expr.Name n && n.equals(root.range()) ? name(n.id() + "q") : x);
+        List<Expr> data = new ArrayList<>(List.of(net.root().range()));
+        net.positions().forEach(p -> data.add(p.range()));
+        return Expr.map(e, x -> x instanceof Expr.Name n && data.contains(n) ? name(n.id() + "q") : x);
     }
 
     public Expr range(Edge e, Ctx c) {
-        return e.kind() == EdgeKind.ROOT ? dataRange(e.range(), c) : e.range();
+        return e.kind() == EdgeKind.ROOT || e.kind() == EdgeKind.POSITION ? dataRange(e.range(), c) : e.range();
+    }
+
+    /**
+     * range of index i of a sequence, e.g. w[m].length, with the data arrays
+     * of the phase (wq[m].length for queries)
+     */
+    public Expr seqRange(MixNet.Sequence q, int i, Ctx c) {
+        if (i == 0) return dataRange(q.ranges().get(0), c);
+        List<String> data = net.observedSequences().stream().map(MixNet.Sequence::var).toList();
+        return Expr.map(q.ranges().get(i), x -> x instanceof Expr.Name nm && data.contains(nm.id())
+            ? name(q(nm.id(), c)) : x);
+    }
+
+    /** offsets of the documents in the flat positions of a position edge, e.g. soff[m] */
+    public static String offsets(String position) {
+        return position + "off";
     }
 
     public Expr components(Node n, Ctx c) {
@@ -121,7 +141,13 @@ public final class Facets {
         if (b != null) return b;
         Edge e = net.edge(edge);
         if (e.kind() == EdgeKind.ROOT) return name(e.var());
+        if (e.kind() == EdgeKind.POSITION) return position(e.var(), c);
         return token(e.var(), c);
+    }
+
+    /** flat position of the current token of a super-sequence: soff[m] + s */
+    public Expr position(String edge, Ctx c) {
+        return add(idx(name(q(offsets(edge), c)), name(net.root().var())), name(edge));
     }
 
     /** token access x[m][n] / xq[m][n], with the indices of the edge's sequence */
@@ -188,6 +214,7 @@ public final class Facets {
      */
     public Factor factor(Node n, Group g, Ctx c) {
         if (n.observed()) return null; // uniform over the candidate list: constant
+        if (net.aggregates(n, g)) return new Factor(n, idx(aggregateArray(n, c), value(aggregated(n, g), c)), null);
         Expr k = k(n, c), t = value(n.output(), c);
         if (c.query() && n.kind() == NodeKind.TOPIC) {
             return new Factor(n, idleGuard(n, idx(name(n.param()), k, t)), null);
@@ -196,6 +223,64 @@ public final class Facets {
         boolean varies = g.edges().stream().anyMatch(n::dependsOn);
         Expr den = varies ? add(idx(name(sumsName(n, c)), k), hyperSum(n, c)) : null;
         return new Factor(n, idleGuard(n, num), den == null ? null : idleGuard(n, den));
+    }
+
+    // ---- sub-sequences (E1S), Eq. (6.6) -----------------------------------------
+
+    /** the edge of group g by which node n aggregates its sub-sequence, e.g. the segment topic y */
+    public String aggregated(Node n, Group g) {
+        List<String> es = g.edges().stream().filter(n::dependsOn).toList();
+        if (es.size() != 1)
+            throw new org.knowceans.mixnet.model.UnsupportedStructureException(net.script().source(), "E1S",
+                "node " + n.param() + " aggregates a sub-sequence by " + es.size() + " edges of one group; one is "
+                    + "supported");
+        return es.get(0);
+    }
+
+    /** name of the array of sub-sequence factors of node n over the values of the aggregating edge */
+    public static String aggregateName(Node n) {
+        return "q" + n.param();
+    }
+
+    Expr aggregateArray(Node n, Ctx c) {
+        return c.parallel() ? idx(name(aggregateName(n)), name("thread")) : name(aggregateName(n));
+    }
+
+    /**
+     * the sub-sequence factor (6.6) of node n for all values of the
+     * aggregating edge of group g, in log space and normalised by its maximum:
+     * the Dirichlet-multinomial likelihood of the counts of the node's
+     * component (the segment), prod_t prod_{c < n_t} (c + a_{j,t}) / prod_{c <
+     * sum_t n_t} (c + sum_t a_{j,t}), with the group j given by the edge. The
+     * component's counts do not depend on the edge, so nothing is excluded.
+     */
+    public List<Stmt> aggregate(Node n, Group g, Ctx c) {
+        String e = aggregated(n, g), h = cand(e), t = tvar(), cc = counterVar();
+        Ctx hc = c.bind(e, name(h));
+        Expr arr = aggregateArray(n, c);
+        List<Stmt> body = new ArrayList<>(select(n, hc));
+        Expr k = k(n, hc);
+        body.add(local("double", "lq", lit(0)));
+        body.add(loop(t, n.range(), List.of(loop(cc, idx(name(countsName(n, hc)), k, name(t)), List.of(
+            assign(name("lq"), "+=", call(name("Math"), "log", add(name(cc), hyper(n, name(t), hc)))))))));
+        body.add(loop(cc, idx(name(sumsName(n, hc)), k), List.of(assign(name("lq"), "-=", call(name("Math"), "log",
+            add(name(cc), hyperSum(n, hc)))))));
+        body.add(assign(idx(arr, name(h)), name("lq")));
+        body.add(assign(name("lqmax"), call(name("Math"), "max", name("lqmax"), name("lq"))));
+        Expr r = range(net.edge(e), c);
+        return List.of(comment("sub-sequence factor (6.6) of " + n.param() + " for all values of " + e
+                + ", in log space"),
+            local("double", "lqmax", field(name("Double"), "NEGATIVE_INFINITY")),
+            new Stmt.For(h, lit(0), r, body, null, null, false),
+            new Stmt.For(h, lit(0), r, List.of(assign(idx(arr, name(h)), call(name("Math"), "exp",
+                sub(idx(arr, name(h)), name("lqmax"))))), null, null, false));
+    }
+
+    /** name of the counter of rising products, avoiding edge names */
+    String counterVar() {
+        for (String cand : List.of("c", "cc", "c_"))
+            if (net.edges().stream().noneMatch(e -> e.var().equals(cand))) return cand;
+        return "c__";
     }
 
     Expr idleGuard(Node n, Expr e) {
@@ -253,7 +338,18 @@ public final class Facets {
      */
     public List<Stmt> forAll(List<String> edges, Ctx c, boolean filtered, Function<Ctx, List<Stmt>> body) {
         if (edges.isEmpty()) return body.apply(c);
+        // a position runs over the tokens of its super-sequence in every document, so it covers the root
+        if (edges.stream().anyMatch(x -> net.edge(x).kind() == EdgeKind.POSITION) && edges.contains(net.root().var()))
+            return forAll(edges.stream().filter(x -> !x.equals(net.root().var())).toList(), c, filtered, body);
         Edge e = net.edge(edges.get(0));
+        if (e.kind() == EdgeKind.POSITION) {
+            MixNet.Sequence q = net.sequence(e.seq());
+            Ctx inner = c.bind(e.var(), position(e.var(), c));
+            List<Stmt> rest = forAll(edges.subList(1, edges.size()), inner, filtered, body);
+            String m = net.root().var();
+            return List.of(new Stmt.For(m, lit(0), seqRange(q, 0, c), List.of(new Stmt.For(e.var(), lit(0),
+                seqRange(q, 1, c), rest, null, null)), null, null));
+        }
         if (filtered && e.filter() != null) {
             String i = counter(e.var());
             Expr list = list(e, c);
@@ -279,7 +375,7 @@ public final class Facets {
     /** parameter estimate (6.9) for all components of n, as loops (getThetaEstimator facet) */
     public List<Stmt> estimate(Node n, String target, Ctx c) {
         String t = tvar();
-        return forAll(n.deps(), c, inner -> {
+        return forAll(n.componentEdges(), c, inner -> {
             Ctx ct = inner.bind(n.output(), name(t));
             List<Stmt> s = new ArrayList<>(select(n, ct));
             Expr k = k(n, ct);

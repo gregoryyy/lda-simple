@@ -7,24 +7,31 @@ description:
 	document, every word a word topic z from its segment, whose topic
 	distribution is coupled across documents by the hyperparameters of
 	its segment topic (component (m,s), group y). Structures N1B, E1S
-	(words are a sub-sequence of segments).
+	(words are a sub-sequence of segments): the segment topic is sampled
+	with the sub-sequence factor (6.6) over the word topics of its segment.
+	Segments are the paragraphs of the corpus or, for a corpus without
+	paragraphs such as NIPS, chunks of segmentLength words.
 
 preferences:
-	K = 20
-	L = 10
+	# the synthetic corpus of data/synthetic/ldcc.py has K = 10 word and L = 5 segment topics
+	K = 10
+	L = 5
 	alpha = 0.1
-	corpus = nips/nips
+	corpus = synthetic/ldcc
 	iter = 100
 	iterq = 20
+	segmentLength = 50
 
 nodes:
 	doc-segtopic =		theta : M, L | delta : 1
-	segment-wordtopic =	thetay : M * S, K | alpha : L, K
+	# one component per segment: s is the position (m, s), S the number of segments
+	segment-wordtopic =	thetay : S, K | alpha : L, K
 	topic-word =		phi : K, V | beta : 1
 
 sequences:
-	segments =		y : m, s : M, S[m] : WS
-	# E1S: words n run inside segment s
+	# latent super-sequence: its tokens are the segments of the words
+	segments =		y : m, s : M, w[m].length : S
+	# E1S: words n run inside segment s, w[m][s][n]
 	words =			w : m, n in s : M, w[m][s].length : W
 
 edges:
@@ -38,5 +45,5 @@ words = w ::
 
 network:
 	m >> theta | delta >> y
-	m,s,y >> thetay[m,s] | alpha[y] >> z
+	s,y >> thetay[s] | alpha[y] >> z
 	z >> phi | beta >> w

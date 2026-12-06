@@ -31,7 +31,7 @@ the models of the thesis's generator results (Fig. 6.6) and of its case study
 | ETT2 | Fig. 10.4(b), Eqs. (10.10), (10.11) | N2, E3, filtered parameters | [`ett2.mxn`](../models/ett2.mxn) | generates and runs | NIPS words, authors, labels as tags |
 | ETT3 | Fig. 10.4(c), Eqs. (10.14), (10.15) | 2 × N2, C3 (C3A approximation) | [`ett3.mxn`](../models/ett3.mxn) | generates and runs | NIPS words, authors, labels as tags |
 | SRCM | Eq. (5.17), Fig. 6.6 | C5 (coupled nodes), E2, two sequences | [`srcm.mxn`](../models/srcm.mxn) | generates and compiles; data: Cora/Citeseer in `data/linqs/` (GAPS Q9); the faithful script needs E1S and several observed leaves | none |
-| LDCC | Fig. 4.5(c), Fig. 6.6 | N1B, E1S (sub-sequences) | [`ldcc.mxn`](../models/ldcc.mxn) | rejected: E1S | NIPS paragraphs could serve |
+| LDCC | Fig. 4.5(c), Fig. 6.6 | N1B, E1S (sub-sequences) | [`ldcc.mxn`](../models/ldcc.mxn) | generates and runs; recovers the segment topics of synthetic data ([results](../eval/results/ldcc-synthetic.md)) | synthetic segmented corpus `data/synthetic/ldcc`; NIPS has no paragraphs, so it is cut into segments of 50 words (GAPS Q16) |
 | Bi-LDA | Eq. (5.14), Fig. 6.6 | C2B over two roots | [`bilda.mxn`](../models/bilda.mxn) | rejected: several roots | none |
 | sLDA | Fig. 6.6 | N5, E4 (aggregation, regression) | [`slda.mxn`](../models/slda.mxn) | rejected: N5 | none |
 
@@ -73,11 +73,14 @@ components `k = g(parents)` and hyperparameter groups `j = f(parents)`.
 | filter | an edge with a Dirichlet parent and an observed parent (ETT2: `u ∈ c_m`) | candidates from the observed list, weight from the Dirichlet node |
 | C5 | coupled nodes `phi == phi2`: two nodes share their parameters | the coupled node becomes an instance of the primary node |
 | several sequences | e.g. words and tags of a document | one token loop per sequence inside the document loop; side data from `<corpus>.<suffix>` |
-| E1S, several roots, N5/E4 | sub-sequences, independent sequences, aggregation | not supported (rejected with the code) |
+| E1S | sub-sequences: a whole sequence of tokens per token of a super-sequence (LDCC: the words of a segment, `z_{m,s,n}` under `y_{m,s}`) | words `w[m][s][n]` from paragraphs or fixed-length segments (`corpus.Segments`); the segment `s` is a position edge with one component per segment (`thetay[soff[m] + s]`); the segment topic is sampled with the sub-sequence factor (6.6), computed in log space before the weight loop; the word topic sees the segment topic as its hyperparameter group (`alpha[y[m][s]]`) |
+| several roots, N5/E4 | independent sequences, aggregation | not supported (rejected with the code) |
 
 **Dependency groups.** Hidden edges that a node connects (one selects the
 node's component, the other is its output, or both select it) are sampled
-jointly. The groups come from union-find over the node instances (thesis
+jointly, if they lie in the same sequence. Edges of different sequences are
+never joint (thesis Sec. 6.2): LDCC's segment topic `y` and word topic `z`
+are linked through the hyperparameters only. The groups come from union-find over the node instances (thesis
 Sec. 4.5.1); `indepSamplers = 1` makes every hidden edge its own group. For
 ETT2 this gives the joint conditional of `(x, z, u)` of (10.11). For ETT3 it
 gives the split into `{x, zx}` and `{u, zu}` that the C3A approximation allows
@@ -149,6 +152,27 @@ Further elements:
   sequences share the root `m`. A sequence after the first one reads its
   values from `<corpus>.<suffix>` (`data.<var> = suffix`, default: the
   variable name).
+* Sub-sequences (E1S), as in LDCC:
+
+  ```
+  nodes:
+  	segment-wordtopic =	thetay : S, K | alpha : L, K   # one component per segment
+  sequences:
+  	segments =	y : m, s : M, w[m].length : S        # latent super-sequence
+  	words =		w : m, n in s : M, w[m][s].length : W
+  edges:
+  segments = y ::
+  	document =	m : M
+  	segment =	s : S                                # position: the flat segment index
+  	segtopic =	y : L
+  network:
+  	s,y >> thetay[s] | alpha[y] >> z                 # group index y outside the component index
+  ```
+
+  The super-sequence has no data of its own: its tokens are the sub-sequences
+  and its variable is a hidden edge. The corpus is read in paragraphs, or cut
+  into segments of `segmentLength` words if it has none. One level of nesting
+  is supported (GAPS A16, A17).
 * Code sections `code@location:` add user code to the generated class (thesis
   App. C.2.2).
 
