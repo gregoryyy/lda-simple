@@ -65,8 +65,8 @@ the comparison is of speed only.
 | Python numba (the flat kernel, `fastmath`) | 0.26 | 1.69 | |
 | Python pure (extrapolated from 20 documents) | 34 ³ | | |
 | Python NumPy per token (extrapolated) | 22 ³ | | |
-| PyTorch blocked Gibbs (vectorised, CPU) | (running) | | different algorithm |
-| PyTorch CVB0, batch (vectorised, CPU) | (running) | | different algorithm |
+| PyTorch blocked Gibbs (vectorised, CPU) | 4.53 | | different algorithm |
+| PyTorch CVB0, batch (vectorised, CPU) | 2.86 | | different algorithm |
 
 ¹ Measured separately on the same machine (the boxed version took 2.25 s in
 the same session). ² 0.30 s in the first iterations, 0.19 s after 40,
@@ -75,7 +75,20 @@ the first 20 documents, scaled to the corpus.
 
 Convergence of the vectorisable algorithms against collapsed Gibbs
 (training perplexity under the point estimates of theta and phi, K = 100):
-(the runs are in progress; the table follows in eval/results/accel-lda.md)
+
+| iteration | numba collapsed Gibbs | PyTorch blocked Gibbs | PyTorch CVB0 |
+|---|---|---|---|
+| 10 | 1828 (3 s) | 2408 (44 s) | 2883 (29 s) |
+| 30 | 1541 (10 s) | 1717 (132 s) | 1367 (88 s) |
+| 50 | 1476 (15 s) | 1598 (221 s) | 1279 (153 s) |
+| 100 | 1408 (31 s) | 1497 (458 s) | 1240 (290 s) |
+
+Blocked Gibbs mixes more slowly per iteration than collapsed Gibbs, as
+expected, and is slower per iteration on one core. CVB0 starts slowly
+(the batch update from a random start) and then fits the training tokens
+more closely (training perplexity, not held-out; its soft counts fit the
+training data by construction). On one CPU core, compiled collapsed Gibbs is
+ahead per unit of time; the vectorised algorithms are for the GPU.
 
 ## 3 The options
 
