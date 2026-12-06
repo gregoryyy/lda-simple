@@ -112,6 +112,18 @@ class GeneratorTest {
     }
 
     @Test
+    void dampedHyperparameterEstimation() throws Exception {
+        MixNet net = ModelTest.load("pam4.mxn", Map.of("hyperDamping", "0.5", "checkState", "1", "hyperBurnIn", "2"));
+        String src = SamplerGenerator.generateSource(net);
+        assertTrue(src.contains("DirichletMap.symmetric(nyw, nywsum, beta, 0.5)"), "damped estimator");
+        Class<?> c = MixNetKernelGenerator.compile(net.options().pkg() + "." + net.className(), src);
+        Object s = Compare.construct(c, w, wq, V, 4, 0.1, 42);
+        c.getMethod("init").invoke(s);
+        c.getMethod("run", int.class).invoke(s, 4);
+        assertTrue((Boolean) c.getMethod("checkState").invoke(s));
+    }
+
+    @Test
     void coupledNodesCompile() throws Exception {
         // SRCM (C5): no graph data in the repository, so only generation and compilation are checked
         MixNet net = ModelTest.load("srcm.mxn", Map.of());
@@ -144,5 +156,27 @@ class GeneratorTest {
         Field iter = c.getDeclaredField("iter");
         iter.setAccessible(true);
         assertEquals(17, iter.getInt(s));
+    }
+
+    /** the committed src/generated/java is what the current generator makes of models/ (GAPS Q5) */
+    @Test
+    void generatedSourcesAreUpToDate() throws Exception {
+        int n = 0;
+        try (var files = java.nio.file.Files.list(java.nio.file.Path.of("models"))) {
+            for (var f : files.filter(x -> x.toString().endsWith(".mxn")).sorted().toList()) {
+                MixNet net;
+                try {
+                    net = MixNetKernelGenerator.analyse(java.nio.file.Files.readString(f), f.toString());
+                } catch (org.knowceans.mixnet.model.UnsupportedStructureException e) {
+                    continue;
+                }
+                var target = java.nio.file.Path.of("src/generated/java", (net.options().pkg() + "."
+                    + net.className()).replace('.', '/') + ".java");
+                assertEquals(SamplerGenerator.generateSource(net), java.nio.file.Files.readString(target),
+                    target + " is stale: run ./gradlew generateSamplers");
+                n++;
+            }
+        }
+        assertTrue(n >= 11, n + " models");
     }
 }

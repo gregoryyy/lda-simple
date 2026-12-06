@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Evaluation of the regenerated Gibbs meta-sampler (2026 revival).
-#   1. equivalence: regenerated samplers vs. the published 2011 samplers and LdaGibbs, bit for bit
-#   2. training runs of generated samplers on NIPS with hyperparameter estimation
+#   1. equivalence: regenerated samplers vs. the 2011 samplers and LdaGibbs, bit for bit
+#   2. training runs of the generated samplers on NIPS (all documents; PAM5 on a subset)
 # Usage: eval/run.sh [iterations]   (from the repository root; results go to eval/results/)
+# Runs through Gradle, so that the Java 25 toolchain is used.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ITER=${1:-100}
-./gradlew -q classes generatedClasses
-CP=build/classes/java/main:build/classes/java/generated
 mkdir -p eval/results
 echo "== equivalence (eval/results/equivalence.md)"
-java -Xmx3g -cp $CP org.knowceans.mixnet.eval.Compare 500 10 4711 | tee eval/results/equivalence.md
-for s in LdaGibbsSampler Pam4GibbsSampler; do
-  echo "== $s, $ITER iterations (eval/results/$s.txt)"
-  java -Xmx3g -cp $CP org.knowceans.topics.cgen.$s nips/nips "$ITER" 4711 \
-    | grep -v '^[0-9]*$' | tee "eval/results/$s.txt"
-done
+./gradlew -q eval -PevalArgs="500 10 4711" | tee eval/results/equivalence.md
+echo "== training runs, $ITER iterations (eval/results/models.md)"
+./gradlew -q evalModels -PevalArgs="$ITER 0 4711 LdaGibbsSampler Pam4GibbsSampler Hpam1ipGibbsSampler \
+Hpam2iGibbsSampler AtmGibbsSampler MmldaGibbsSampler Ett1GibbsSampler Ett2GibbsSampler Ett3GibbsSampler" \
+  | tee eval/results/models.md
+# PAM5 samples (x, y, z) jointly over 20 x 20 x 20 values per token: a subset only
+./gradlew -q evalModels -PevalArgs="20 300 4711 Pam5GibbsSampler" | tee eval/results/models-pam5.md

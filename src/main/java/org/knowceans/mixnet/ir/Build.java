@@ -105,7 +105,7 @@ public final class Build {
 
     public static Stmt iff(Expr c, List<Stmt> then, List<Stmt> otherwise) { return new Stmt.If(c, then, otherwise); }
 
-    /** for (int v = 0; v < to; v++) */
+    /** {@code for (int v = 0; v < to; v++)} */
     public static Stmt loop(String v, Expr to, List<Stmt> body) { return new Stmt.For(v, lit(0), to, body, null, null); }
 
     public static Stmt loop(String v, Expr to, String comment, List<Stmt> body) {

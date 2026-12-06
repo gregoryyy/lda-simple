@@ -9,3 +9,6 @@ __pycache__/
 .idea/
 *.iml
 out/
+
+# built locally by ./gradlew dist (not committed)
+dist/*.jar

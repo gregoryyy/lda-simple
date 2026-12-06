@@ -9,7 +9,7 @@ group = "org.knowceans"
 version = "2026.1"
 
 java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
 }
 
 repositories { mavenCentral() }
@@ -46,7 +46,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 application {
-    mainClass = "org.knowceans.topics.simple.TopicRun"
+    mainClass = "org.knowceans.topics.TopicRun"
     applicationDefaultJvmArgs = listOf("-Xmx2g", "-Djava.awt.headless=true")
 }
 
@@ -84,7 +84,7 @@ val fatJar = tasks.register<Jar>("fatJar") {
     description = "Runnable jar with all samplers and the meta-sampler"
     archiveFileName = "lda-simple.jar"
     destinationDirectory = layout.projectDirectory.dir("dist")
-    manifest { attributes("Main-Class" to "org.knowceans.topics.simple.TopicRun") }
+    manifest { attributes("Main-Class" to "org.knowceans.topics.TopicRun") }
     from(sourceSets.main.get().output, sourceSets["generated"].output)
     from(configurations.runtimeClasspath.get().filter { it.exists() }.map { if (it.isDirectory) it else zipTree(it) })
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -98,3 +98,26 @@ tasks.register("dist") {
 
 // generated sources are committed; regeneration is explicit (./gradlew generateSamplers)
 tasks.named("compileGeneratedJava") { mustRunAfter("generateSamplers") }
+tasks.named("javadoc") { mustRunAfter("generateSamplers") }
+
+tasks.register<JavaExec>("evalModels") {
+    group = "mixnet"
+    description = "Trains the generated samplers on NIPS and reports held-out perplexities (-PevalArgs=\"iter docs seed\")"
+    classpath = sourceSets["generated"].runtimeClasspath
+    mainClass = "org.knowceans.mixnet.eval.ModelRuns"
+    args((findProperty("evalArgs") as String? ?: "100 0 4711").split(" "))
+    jvmArgs("-Xmx4g")
+}
+
+// API documentation of all sources, including the generated samplers: build/docs/javadoc
+tasks.javadoc {
+    source(sourceSets["generated"].allJava)
+    classpath += sourceSets["generated"].compileClasspath
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        windowTitle = "lda-simple"
+        docTitle = "lda-simple: topic model samplers and the Gibbs meta-sampler"
+        // the 2005-2011 sources predate doclint
+        addStringOption("Xdoclint:none", "-quiet")
+    }
+}

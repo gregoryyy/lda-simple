@@ -23,7 +23,7 @@
 /*
  * Created on Mar 6, 2005
  */
-package org.knowceans.gibbstest;
+package org.knowceans.topics.lda2005;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;

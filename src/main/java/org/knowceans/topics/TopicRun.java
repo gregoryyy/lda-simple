@@ -2,7 +2,7 @@
  * Command-line driver for the knowceans-ilda samplers (lda-simple).
  * License: GPL v3, like the samplers it drives.
  */
-package org.knowceans.topics.simple;
+package org.knowceans.topics;
 
 import java.io.File;
 import java.util.Locale;
@@ -11,6 +11,12 @@ import java.util.Random;
 import org.knowceans.corpus.CorpusResolver;
 import org.knowceans.corpus.NumCorpus;
 import org.knowceans.corpus.VisCorpus;
+import org.knowceans.topics.simple.ISimpleGibbs;
+import org.knowceans.topics.simple.ISimplePpx;
+import org.knowceans.topics.simple.ISimpleQueryGibbs;
+import org.knowceans.topics.simple.IldaGibbs;
+import org.knowceans.topics.simple.LdaGibbs;
+import org.knowceans.topics.simple.LdaTopics;
 import org.knowceans.util.CokusRandom;
 import org.knowceans.util.IndexQuickSort;
 import org.knowceans.util.StopWatch;

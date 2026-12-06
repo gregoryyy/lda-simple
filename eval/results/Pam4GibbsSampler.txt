@@ -1,6 +1,0 @@
-Pam4GibbsSampler: M = 1566, Mq = 174, W = 2066456, Wq = 234919, X = 10, Y = 10, V = 13649, alpha[0] = 0.10000, alphax[0][0] = 0.10000, beta = 0.10000
-perplexity before training: 3004.6573922785387
-06'58"714
-perplexity after training: 2228.1639564123598
-state consistent: true
-Pam4GibbsSampler: M = 1566, Mq = 174, W = 2066456, Wq = 234919, X = 10, Y = 10, V = 13649, alpha[0] = 0.41612, alphax[0][0] = 0.01971, beta = 0.09471

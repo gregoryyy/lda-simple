@@ -24,7 +24,7 @@ public sealed interface Stmt {
     record If(Expr cond, List<Stmt> then, List<Stmt> otherwise) implements Stmt {}
 
     /**
-     * counting loop for (int var = from; var < to; var++), optional label and
+     * counting loop {@code for (int var = from; var < to; var++)}, optional label and
      * comment; declare = false reuses an existing variable, which keeps its
      * value after a break (used to read out the sampled value)
      */

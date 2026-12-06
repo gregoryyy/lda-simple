@@ -20,27 +20,27 @@ eval/run.sh [iterations]      # all of the below; results in eval/results/
    count statistics), and the query perplexity, bit for bit.
 
 Results with 500 training and 55 test documents, 10 iterations, seed 4711:
+all six cases are **identical**, LDA against the hand-written `LdaGibbs` and
+PAM5, PAM5i, HPAM1, HPAM2 and HPAM2i against the 2011 samplers
+([results/equivalence.md](results/equivalence.md)).
 
-| generated from | reference | result |
-|---|---|---|
-| `lda.mxn` | `topics.simple.LdaGibbs` (hand-written) | identical |
-| `pam.mxn` | `cgen2011.Pam5GibbsSampler` | identical |
-| `pam.mxn`, indepSamplers | `cgen2011.Pam5iGibbsSampler` | identical |
-| `hpam.mxn` | `cgen2011.Hpam1GibbsSampler` | different: 2011 defect, see below |
-| `hpam.mxn` | `cgen2011.Hpam1GibbsSampler` with `gammasum` corrected | identical |
-| `hpam2.mxn` | `cgen2011.Hpam2GibbsSampler` | identical |
-| `hpam2.mxn`, indepSamplers | `cgen2011.Hpam2iGibbsSampler` | identical |
+**Defects found in the 2011 samplers.** They are fixed in a commit after the
+verbatim import, each marked `2026 fix` (GAPS Q3):
 
-**The 2011 HPAM1 defect.** The constructor computes `gammasum = L * gamma`
-before it assigns the constant `L = 3`, so `gammasum` is 0. The regenerated
-sampler declares `L` as a `final` constant and is correct. Once `gammasum` is
-set to `3 * gamma` on the 2011 object, the two are identical.
+1. `run()` loops over a local `iter` that shadows the field, so `estAlpha()`
+   always returned before its burn-in, and the hyperparameters were never
+   estimated (all 10 samplers).
+2. The k→j maps of grouped hyperparameters in `estAlpha()` were sized by the
+   query documents `Mq` instead of `M`. This was latent until 1 was fixed.
+3. `estAlpha()` did not update the hyperparameter sums. This was also latent.
+4. The HPAM1 constructor computed `gammasum = L * gamma` before it assigned
+   the constant `L = 3`, so `gammasum` was 0. Before the fix, HPAM1 differed
+   from its regeneration; with the fix, the two are identical.
 
-Runs stay below the hyperparameter burn-in (15 iterations). The 2011
-samplers never estimated hyperparameters: `run()` loops over a local `iter`
-that shadows the field, so `estAlpha()` always returns early. The
-regenerated samplers increment the field, so estimation starts after the
-burn-in.
+Runs stay below the hyperparameter burn-in (15 iterations), because the
+2011 estimator (damped, `DirichletEstimation`) differs from the regenerated
+one (`DirichletMap`). The regenerated samplers can damp like 2011 with
+`hyperDamping = 0.5`.
 
 The parallel 2011 variants (`p`, `ip`) are not deterministic and are not
 compared. Their generated counterparts are compiled and checked with
@@ -50,16 +50,18 @@ The `ms` column records single runs and depends on when the JIT compiles the
 large kernel methods. In repeated runs, the generated and the 2011 kernels
 have the same speed.
 
-## 2 Training runs: [results/](results/)
+## 2 Training runs: [results/models.md](results/models.md)
 
-Generated samplers run from their own `main` on all of NIPS, with a 90/10
-split by documents, seed 4711, hyperparameter estimation after 15
-iterations, and a final `checkState`:
+`org.knowceans.mixnet.eval.ModelRuns` (`./gradlew evalModels`) sets up every
+generated sampler with its factory `create`, using the parameters of its
+script. The data is all of NIPS with a 90/10 split by documents and seed
+4711. Each sampler trains for 100 iterations, estimating hyperparameters
+after 15. The table reports the held-out perplexity after 20 query
+iterations, before and after training. PAM5, with 20 × 20 × 20 joint values
+per token, runs on 300 documents only
+([results/models-pam5.md](results/models-pam5.md)).
 
-| sampler | setting | perplexity before → after | time | estimated hyperparameters | checkState |
-|---|---|---|---|---|---|
-| [LDA](results/LdaGibbsSampler.txt) | K = 20, 100 iterations | 2991 → 2042 | 58 s | α = 0.119, β = 0.059 | true |
-| [PAM4](results/Pam4GibbsSampler.txt) | X = Y = 10, 100 iterations | 3005 → 2228 | 7 min | α₀ = 0.416, αˣ₀₀ = 0.020, β = 0.095 | true |
-
-PAM4 samples super- and sub-topic jointly over X·Y = 100 values per token,
-which is why it is about 7 times slower than LDA.
+The author models (ATM, ETT1–3) have no document-level state. Their query
+perplexity depends only on the trained topics of the test documents'
+authors, many of whom have no training document under a document split
+(GAPS Q10).

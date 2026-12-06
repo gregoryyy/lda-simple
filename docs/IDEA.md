@@ -151,8 +151,8 @@ compiler checks that every transformation is total (pattern-matching
   * Union-find over "a node selects with one hidden edge and emits another,
     or selects with several" gives the jointly sampled dependency groups
     (Sec. 4.5.1).
-  * Unsupported structures (E2, C3, C5, N2) are rejected with a message
-    instead of producing wrong code.
+  * Structures not supported yet (E1S, several roots, N5) are rejected with
+    their code instead of producing wrong code.
 * **Query-stateless edges, derived as a rule.** The 2011 query samplers never
   stored HPAM1's level edge `l`. The generalisation: in query mode, an edge
   touched only by topic nodes (fixed parameters), which touch no edge outside
@@ -165,7 +165,43 @@ compiler checks that every transformation is total (pattern-matching
   classes with `javax.tools` into a private class loader, without touching
   disk.
 
-### 2.3 What a generated sampler looks like
+### 2.3 One rule for E2, C3 and C5: node instances
+
+The 2011 generator needed manual adjustments for observed parameters,
+branching and merged inputs (Fig. 6.6, column "Man. adjustment"). The
+re-creation covers them with one rule. A **node instance** is one network
+line with one output. Instances of the same parameter share their count
+statistics and hyperparameter:
+
+* E2, autonomous branches: `m >> theta | alpha >> x, y` gives two
+  instances of θ, one per output.
+* E2A: `x >> theta | alpha >> z` and `xc >> theta | alpha >> y` (ETT1) are
+  two instances of θ with different inputs.
+* C5, coupled nodes: with `phi == phi2`, the instances of `phi2` become
+  instances of `phi`.
+* C3, merged inputs: `zx >> phi | beta >> w` and `zu >> phi | beta >> w`
+  (ETT3) are two instances that emit the same edge. Each contributes its
+  factor and its counts. This is the C3A approximation (10.14), and it lets
+  the sampler split into `{x, zx}` and `{u, zu}` (10.15).
+
+Everything else follows from the existing machinery:
+
+* The full conditional of a group is the product over the instances it
+  touches.
+* The dependency groups come from union-find over instances.
+* Updates and recounts are per instance; declarations, estimation and
+  `estAlpha` are per primary instance.
+
+An **observed node** (N2) has no prior and no counts. Its sparse values,
+such as the authors a_m of a document, are the candidate list of its output
+edge. The kernel loops `for ix < eta[m].length: hx = eta[m][ix]`, and the
+uniform weight 1/|a_m| cancels. If the edge also has a Dirichlet parent, the
+observed node acts as a **filter**: ETT2's tag `u ∈ c_m` is weighted by
+`ψ_{z,u}`. **Several sequences** (words and tags) share the document loop,
+and their side data is read from `<corpus>.<suffix>` and aligned with the
+training/test split.
+
+### 2.4 What a generated sampler looks like
 
 For PAM5 (`models/pam.mxn`), `x`, `y` and `z` form one dependency group, and
 the generated kernel is:
@@ -200,5 +236,13 @@ identical bit for bit.
   correctSamples}, the generated samplers compile, keep their counts
   consistent with the Markov state through hyperparameter estimation
   (`checkState`), and give finite perplexities (`GeneratorTest`).
+* With node instances, observed nodes and several sequences, ATM, MM-LDA,
+  ETT1, ETT2, ETT3 and SRCM generate from scripts alone, with no manual
+  adjustment. The first five run on NIPS with its author and label data;
+  [MODELS.md](MODELS.md) lists all models.
+* The comparison exposed defects in the 2011 samplers: a shadowed iteration
+  counter, so hyperparameters were never estimated, and the latent errors
+  behind it. They are fixed in a separate commit after the verbatim
+  originals.
 
 See `eval/results/` for numbers and [TODO.md](TODO.md) for what is missing.

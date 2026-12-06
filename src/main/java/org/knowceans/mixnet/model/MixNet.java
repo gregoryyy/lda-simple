@@ -122,7 +122,7 @@ public record MixNet(
         boolean fastParallel, int syncMode, boolean indepSamplers, boolean directAssign, boolean makeLatex,
         boolean nameSuffix, boolean syncSuffix, String pkg, boolean checkState, boolean correctSamples,
         boolean runModel, int topics, double alpha, String corpus, int iter, int iterq, int hyperBurnIn,
-        Long seed) {}
+        Long seed, double hyperDamping) {}
 
     public Edge edge(String var) {
         return edges.stream().filter(e -> e.var().equals(var)).findFirst()

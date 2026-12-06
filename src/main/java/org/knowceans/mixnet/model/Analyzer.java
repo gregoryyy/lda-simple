@@ -321,7 +321,7 @@ public final class Analyzer {
             Integer.parseInt(s.pref("K", s.pref("T", "10"))), Double.parseDouble(s.pref("alpha", "0.1")),
             s.pref("corpus", "nips/nips"), Integer.parseInt(s.pref("iter", "300")),
             Integer.parseInt(s.pref("iterq", "10")), Integer.parseInt(s.pref("hyperBurnIn", "15")),
-            seed == null ? null : Long.parseLong(seed));
+            seed == null ? null : Long.parseLong(seed), Double.parseDouble(s.pref("hyperDamping", "0")));
     }
 
     static boolean flag(Script s, String k, boolean dflt) {

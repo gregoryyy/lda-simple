@@ -25,8 +25,8 @@ public final class DirichletMap {
     private DirichletMap() {}
 
     /**
-     * symmetric Dirichlet: a <- a * sum_kt [psi(n_kt + a) - psi(a)] / (T sum_k
-     * [psi(n_k + T a) - psi(T a)])
+     * symmetric Dirichlet: {@code a <- a * sum_kt [psi(n_kt + a) - psi(a)] / (T sum_k
+     * [psi(n_k + T a) - psi(T a)])}
      *
      * @return the new estimate of the scalar hyperparameter
      */
@@ -58,7 +58,7 @@ public final class DirichletMap {
 
     /**
      * one asymmetric Dirichlet per row group j = k2j[k], estimated in place
-     * (rows with k2j[k] < 0 are skipped)
+     * (rows with {@code k2j[k] < 0} are skipped)
      */
     public static void grouped(int[][] n, int[] nsum, int[] k2j, double[][] a) {
         int T = a.length == 0 ? 0 : a[0].length;
@@ -87,6 +87,33 @@ public final class DirichletMap {
             }
             if (change < TOLERANCE) break;
         }
+    }
+
+    /**
+     * damped symmetric estimate: damping * a + (1 - damping) * estimate. The
+     * 2011 generated samplers averaged old and new values (damping 0.5).
+     */
+    public static double symmetric(int[][] n, int[] nsum, double a, double damping) {
+        return damping * a + (1 - damping) * symmetric(n, nsum, a);
+    }
+
+    /** damped {@link #vector(int[][], int[], double[])}, in place */
+    public static void vector(int[][] n, int[] nsum, double[] a, double damping) {
+        double[] old = a.clone();
+        vector(n, nsum, a);
+        damp(old, a, damping);
+    }
+
+    /** damped {@link #grouped(int[][], int[], int[], double[][])}, in place */
+    public static void grouped(int[][] n, int[] nsum, int[] k2j, double[][] a, double damping) {
+        double[][] old = new double[a.length][];
+        for (int j = 0; j < a.length; j++) old[j] = a[j].clone();
+        grouped(n, nsum, k2j, a);
+        for (int j = 0; j < a.length; j++) damp(old[j], a[j], damping);
+    }
+
+    static void damp(double[] old, double[] a, double damping) {
+        for (int t = 0; t < a.length; t++) a[t] = damping * old[t] + (1 - damping) * a[t];
     }
 
     public static double sum(double[] a) {

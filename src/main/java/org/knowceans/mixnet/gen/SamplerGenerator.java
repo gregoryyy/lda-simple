@@ -780,11 +780,11 @@ public final class SamplerGenerator {
             s.add(comment("hyperparameter " + h + " of " + n.param()));
             switch (n.hyper().shape()) {
                 case SCALAR -> {
-                    s.add(assign(name(h), call(name("DirichletMap"), "symmetric", cnt, sum, name(h))));
+                    s.add(assign(name(h), call(name("DirichletMap"), "symmetric", damped(cnt, sum, name(h)))));
                     s.add(assign(name(h + "sum"), mul(n.range(), name(h))));
                 }
                 case VECTOR -> {
-                    s.add(eval(call(name("DirichletMap"), "vector", cnt, sum, name(h))));
+                    s.add(eval(call(name("DirichletMap"), "vector", damped(cnt, sum, name(h)))));
                     s.add(assign(name(h + "sum"), call(name("DirichletMap"), "sum", name(h))));
                 }
                 case GROUPED -> {
@@ -796,7 +796,7 @@ public final class SamplerGenerator {
                         b.add(assign(idx(name(k2j), f.k(n, ic)), f.j(n, ic)));
                         return b;
                     }));
-                    s.add(eval(call(name("DirichletMap"), "grouped", cnt, sum, name(k2j), name(h))));
+                    s.add(eval(call(name("DirichletMap"), "grouped", damped(cnt, sum, name(k2j), name(h)))));
                     s.add(loop("j", n.hyper().groups(), List.of(assign(idx(name(h + "sum"), name("j")),
                         call(name("DirichletMap"), "sum", idx(name(h), name("j")))))));
                 }
@@ -805,6 +805,14 @@ public final class SamplerGenerator {
         s.addAll(hook("alpha::end"));
         return new Method("estimate hyperparameters after " + o.hyperBurnIn() + " iterations (M-step)", List.of(),
             "public", "void", "estAlpha", List.of(), s);
+    }
+
+    /** estimator arguments, with the damping weight of the old value if hyperDamping is set */
+    Expr[] damped(Expr... args) {
+        if (o.hyperDamping() <= 0) return args;
+        Expr[] out = java.util.Arrays.copyOf(args, args.length + 1);
+        out[args.length] = lit(Double.toString(o.hyperDamping()));
+        return out;
     }
 
     // ---- perplexity -------------------------------------------------------------------
