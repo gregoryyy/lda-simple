@@ -335,11 +335,16 @@ LLM and transformer inference is improved? The author looked at
 constraining embedding spaces (in FESA), which appears to be a dead end.
 Other angles, as hypotheses to test, not results:
 
-* **Component selection as routing.** Attention weights and
-  mixture-of-experts gates are soft component selection functions
-  $k = g(\uparrow x, i)$. The C types of the typology (combined, interleaved,
-  switched, shared) name routing patterns, and their q-terms describe how
-  each pattern learns from co-occurrence.
+* **Mixture networks for embedding and attention models** (position
+  note [papers/mixnets-neural.md](../papers/mixnets-neural.md),
+  2026-12-06). Keep the typology as a design space of selection patterns
+  (attention, heads, experts, shared keys and values, conditioned
+  embeddings) and the lessons on the dynamics of selection (rich-get-richer,
+  split and merge, new components, runaway joint adaptation). Drop
+  generated inference for neural models: automatic differentiation already
+  does it. Decided by one experiment: a Dirichlet prior on expert usage and
+  merge moves against the load-balancing loss in a small
+  mixture-of-experts model.
 * **Mixture levels as readable latent structure.** Probing or distilling a
   transformer layer into a small mixture network would give a
   topic-model-like, interpretable summary of what the layer separates.
