@@ -127,6 +127,15 @@ tasks.register<JavaExec>("evalIlda") {
     jvmArgs("-Xmx4g")
 }
 
+tasks.register<JavaExec>("ildaMovie") {
+    group = "topics"
+    description = "ILDA on bars as an animated GIF (-PevalArgs=\"iter every splitMerge seed [out]\")"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.knowceans.topics.IldaMovie"
+    args((findProperty("evalArgs") as String? ?: "300 10 0 1").split(" "))
+    systemProperty("java.awt.headless", "true")
+}
+
 // API documentation of all sources, including the generated samplers: build/docs/javadoc
 tasks.javadoc {
     source(sourceSets["generated"].allJava)

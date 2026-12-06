@@ -35,6 +35,7 @@ import org.knowceans.corpus.VisCorpus;
 import org.knowceans.util.ArrayIo;
 import org.knowceans.util.CokusRandom;
 import org.knowceans.util.DirichletEstimation;
+import org.knowceans.util.Gamma;
 import org.knowceans.util.IndexQuickSort;
 import org.knowceans.util.RandomSamplers;
 import org.knowceans.util.StopWatch;
@@ -319,6 +320,47 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	private boolean fixedK = false;
 	private boolean fixedHyper = false;
 
+	// 2026 (ROAD B2): split-merge moves and topic histories
+	/**
+	 * number of split-merge proposals per iteration, 0 = off (the 2011
+	 * sampler)
+	 */
+	public int splitMerge = 0;
+	/**
+	 * first iteration with split-merge proposals
+	 */
+	public int splitMergeFrom = 0;
+	/**
+	 * restricted Gibbs scans after the sequential allocation of a split-merge
+	 * proposal (Jain and Neal 2004); 0: the sequential allocation is the
+	 * proposal (Dahl 2005)
+	 */
+	public int launchScans = 0;
+	/**
+	 * proposed and accepted splits and merges, topic births and deaths in the
+	 * Gibbs sweeps, over all iterations
+	 */
+	public int splitsProposed, splitsAccepted, mergesProposed, mergesAccepted,
+			births, deaths;
+	/**
+	 * serial number per topic id, increasing with every new topic, so that a
+	 * reused id is a new topic
+	 */
+	private List<Integer> serial = new ArrayList<Integer>();
+	private int serials;
+	/**
+	 * serials of topics created by a split
+	 */
+	private java.util.BitSet splitBorn = new java.util.BitSet();
+	/**
+	 * table counts per topic id of the last update of tau
+	 */
+	private double[] tables = new double[0];
+	/**
+	 * token offsets of the documents (W at index M)
+	 */
+	private int[] woff;
+
 	/**
 	 * parametrise gibbs sampler
 	 * 
@@ -394,6 +436,14 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		// 2026 fix: separate field; 1 / 0 for K = 0 was infinite
 		tauNew = fixedK ? 0 : K > 0 ? 1. / K : 1.;
 		pp = new double[K + ppstep];
+		// 2026 (B2): token offsets, serials of the initial topics
+		woff = new int[M + 1];
+		for (int m = 0; m < M; m++) {
+			woff[m + 1] = woff[m] + w[m].length;
+		}
+		for (int k = 0; k < K; k++) {
+			setSerial(k);
+		}
 		// initialise (run without decrements because z[*][*] = -1)
 		run(1);
 		if (!fixedK) {
@@ -506,6 +556,8 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 					} else {
 						assert (!fixedK);
 						z[m][n] = spawnTopic(m, t);
+						births++;
+						setSerial(z[m][n]);
 						// updateTau();
 						// 2026 fix: stick-breaking of the new-topic mass
 						// instead of resampling all of tau, which costs a
@@ -525,6 +577,7 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 						assert (Vectors.sum(nkt.get(kold)) == 0
 								&& nk.get(kold) == 0 && nmk[m].get(kold) == 0);
 						K--;
+						deaths++;
 						if (verbose)
 							System.out.println("K = " + K);
 						// updateTau();
@@ -691,6 +744,23 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		}
 		// number of tables
 		T = Vectors.sum(mk);
+		// 2026 (B2): table counts by topic id; split-merge moves on (z, m)
+		if (tables.length < nkt.size()) {
+			tables = new double[nkt.size()];
+		}
+		for (int kk = 0; kk < K; kk++) {
+			tables[kactive.get(kk)] = mk[kk];
+		}
+		if (splitMerge > 0 && inited && iterTotal >= splitMergeFrom) {
+			for (int r = 0; r < splitMerge; r++) {
+				splitMerge();
+			}
+			mk = new double[K + 1];
+			for (int kk = 0; kk < K; kk++) {
+				mk[kk] = tables[kactive.get(kk)];
+			}
+			T = Vectors.sum(mk);
+		}
 		mk[K] = gamma;
 		// (36) sample tau
 		double[] tt = samp.randDir(mk);
@@ -700,6 +770,342 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 		}
 		// tau.set(K, tt[K]);
 		tauNew = tt[K]; // 2026 fix
+	}
+
+	// ////////////// 2026 (ROAD B2): split-merge moves ////////////////
+
+	/**
+	 * One split-merge proposal for the HDP at the level of the tables of the
+	 * Chinese restaurant franchise (restricted Gibbs, Jain and Neal 2004; on
+	 * tables as in Wang and Blei 2012). The move is a Metropolis-Hastings step
+	 * on the topic assignments z and an explicit seating s of the tokens of
+	 * the topics involved, with the root weights tau integrated out. It runs
+	 * between sampling the tables given (z, tau) and sampling tau given the
+	 * tables. The target is the franchise:
+	 * 
+	 * <pre>
+	 * p(z, s) = prod_m [alpha^T_m Gamma(alpha) / Gamma(alpha + n_m)
+	 *                   prod_(tables of m) Gamma(size)]
+	 *         * gamma^K Gamma(gamma) / Gamma(gamma + T) prod_k Gamma(m_k)
+	 *         * prod_k Delta(n_k. + beta) / Delta(beta).
+	 * </pre>
+	 * 
+	 * A split or merge moves whole tables between topics, so the seating, the
+	 * document factors and T stay the same; only the root factor (the table
+	 * counts m_k) and the topic factors change.
+	 * <p>
+	 * Two tokens i and j are drawn uniformly, and the tokens of their topics
+	 * are seated by a CRP(alpha tau_k) per document (the conditional of the
+	 * seating given z and tau, which also redraws the table counts of these
+	 * topics). If i and j share a topic but not a table, the topic is split:
+	 * the tables of i and j start the two new topics, and the other tables
+	 * are allocated to them one by one in random order, with probabilities
+	 * from the tables allocated so far (sequential allocation, Dahl 2005;
+	 * optionally followed by launchScans restricted Gibbs scans, Jain and Neal
+	 * 2004). If they have different topics, the topics are merged, and the
+	 * proposal probability is that of the allocation producing the current two
+	 * topics. After an accepted move, tau is resampled.
+	 */
+	private void splitMerge() {
+		int i = samp.randUniform(woff[M]), j = samp.randUniform(woff[M]);
+		if (i == j) {
+			return;
+		}
+		int mi = doc(i), ni = i - woff[mi], mj = doc(j), nj = j - woff[mj];
+		int ki = z[mi][ni], kj = z[mj][nj];
+		boolean split = ki == kj;
+		// seat the tokens of the topics involved
+		List<int[]> tabTok = new ArrayList<int[]>();
+		List<Integer> tabDoc = new ArrayList<Integer>();
+		List<Integer> tabTopic = new ArrayList<Integer>();
+		int tabI = -1, tabJ = -1;
+		int[] seat = new int[0];
+		for (int k : split ? new int[] { ki } : new int[] { ki, kj }) {
+			double a = alpha * tau.get(k);
+			int mk = 0;
+			for (int m = 0; m < M; m++) {
+				int nm = nmk[m].get(k);
+				if (nm == 0) {
+					continue;
+				}
+				if (seat.length < w[m].length) {
+					seat = new int[w[m].length];
+				}
+				// table sizes of this document
+				int[] size = new int[nm];
+				int ntab = 0, seated = 0;
+				for (int n = 0; n < w[m].length; n++) {
+					if (z[m][n] != k) {
+						continue;
+					}
+					double u = rand.nextDouble() * (seated + a);
+					int t = ntab;
+					if (u >= a) {
+						u -= a;
+						for (t = 0; t < ntab - 1 && u >= size[t]; t++) {
+							u -= size[t];
+						}
+					}
+					if (t == ntab) {
+						ntab++;
+					}
+					size[t]++;
+					seat[n] = t;
+					seated++;
+				}
+				int base = tabTok.size();
+				int[] fill = new int[ntab];
+				for (int t = 0; t < ntab; t++) {
+					tabTok.add(new int[size[t]]);
+					tabDoc.add(m);
+					tabTopic.add(k);
+				}
+				for (int n = 0; n < w[m].length; n++) {
+					if (z[m][n] != k) {
+						continue;
+					}
+					int t = seat[n];
+					tabTok.get(base + t)[fill[t]++] = n;
+					if (m == mi && n == ni) {
+						tabI = base + t;
+					}
+					if (m == mj && n == nj) {
+						tabJ = base + t;
+					}
+				}
+				mk += ntab;
+			}
+			T += mk - tables[k];
+			tables[k] = mk;
+		}
+		if (tabI == tabJ) {
+			// same table: nothing to split
+			return;
+		}
+		if (split) {
+			splitsProposed++;
+		} else {
+			mergesProposed++;
+		}
+		// other tables in random order
+		int size = tabTok.size() - 2;
+		int[] units = new int[size];
+		for (int t = 0, u = 0; t < tabTok.size(); t++) {
+			if (t != tabI && t != tabJ) {
+				units[u++] = t;
+			}
+		}
+		for (int u = size - 1; u > 0; u--) {
+			int r = samp.randUniform(u + 1);
+			int x = units[u];
+			units[u] = units[r];
+			units[r] = x;
+		}
+		// sequential allocation of the tables (Dahl 2005), c = 0: with i,
+		// c = 1: with j; with launchScans > 0, this is the launch state for
+		// restricted Gibbs scans (Jain and Neal 2004), and the last scan is the
+		// proposal. The proposal samples the split (split) or scores the
+		// current allocation (merge).
+		int[][] ct = new int[2][V];
+		int[] cn = new int[2], mc = new int[2];
+		int[] alloc = new int[size];
+		addTable(ct, cn, mc, 0, tabDoc.get(tabI), tabTok.get(tabI), 1);
+		addTable(ct, cn, mc, 1, tabDoc.get(tabJ), tabTok.get(tabJ), 1);
+		double logq = 0;
+		for (int scan = -1; scan < launchScans; scan++) {
+			boolean last = scan == launchScans - 1;
+			for (int u = 0; u < size; u++) {
+				int m = tabDoc.get(units[u]);
+				int[] tok = tabTok.get(units[u]);
+				if (scan >= 0) {
+					addTable(ct, cn, mc, alloc[u], m, tok, -1);
+				}
+				double l0 = log(mc[0]) + logPredictive(ct[0], cn[0], m, tok);
+				double l1 = log(mc[1]) + logPredictive(ct[1], cn[1], m, tok);
+				// log p0 and log p1, normalised
+				double lmax = Math.max(l0, l1);
+				double lz = lmax
+						+ log(Math.exp(l0 - lmax) + Math.exp(l1 - lmax));
+				int c;
+				if (last && !split) {
+					c = tabTopic.get(units[u]) == ki ? 0 : 1;
+				} else {
+					c = rand.nextDouble() < Math.exp(l0 - lz) ? 0 : 1;
+				}
+				if (last) {
+					logq += (c == 0 ? l0 : l1) - lz;
+				}
+				alloc[u] = c;
+				addTable(ct, cn, mc, c, m, tok, 1);
+			}
+		}
+		// log [p(split) q(merge | split) / p(merged) q(split | merged)]
+		double r = log(gamma) + Gamma.lgamma(mc[0]) + Gamma.lgamma(mc[1])
+				- Gamma.lgamma(mc[0] + mc[1]);
+		double lgb = Gamma.lgamma(beta), lgvb = Gamma.lgamma(V * beta);
+		for (int t = 0; t < V; t++) {
+			int a = ct[0][t], b = ct[1][t];
+			if (a > 0 && b > 0) {
+				r += Gamma.lgamma(a + beta) + Gamma.lgamma(b + beta)
+						- Gamma.lgamma(a + b + beta) - lgb;
+			}
+		}
+		r += lgvb - Gamma.lgamma(cn[0] + V * beta)
+				- Gamma.lgamma(cn[1] + V * beta)
+				+ Gamma.lgamma(cn[0] + cn[1] + V * beta);
+		r -= logq;
+		double logA = split ? r : -r;
+		if (logA < 0 && rand.nextDouble() >= Math.exp(logA)) {
+			return;
+		}
+		if (split) {
+			splitsAccepted++;
+			int k1 = newTopic();
+			moveTable(tabDoc.get(tabJ), tabTok.get(tabJ), ki, k1);
+			for (int u = 0; u < size; u++) {
+				if (alloc[u] == 1) {
+					moveTable(tabDoc.get(units[u]), tabTok.get(units[u]), ki,
+							k1);
+				}
+			}
+			tables[ki] = mc[0];
+			tables[k1] = mc[1];
+		} else {
+			mergesAccepted++;
+			moveTable(tabDoc.get(tabJ), tabTok.get(tabJ), kj, ki);
+			for (int u = 0; u < size; u++) {
+				if (alloc[u] == 1) {
+					moveTable(tabDoc.get(units[u]), tabTok.get(units[u]), kj,
+							ki);
+				}
+			}
+			kactive.remove((Integer) kj);
+			kgaps.add(kj);
+			K--;
+			tau.set(kj, 0.);
+			tables[ki] = mc[0] + mc[1];
+			tables[kj] = 0;
+		}
+		sampleTau();
+	}
+
+	/**
+	 * adds (sign 1) or removes (sign -1) the tokens of a table to or from
+	 * the counts of side c of a split-merge proposal
+	 */
+	private void addTable(int[][] ct, int[] cn, int[] mc, int c, int m,
+			int[] tok, int sign) {
+		for (int n : tok) {
+			ct[c][w[m][n]] += sign;
+		}
+		cn[c] += sign * tok.length;
+		mc[c] += sign;
+	}
+
+	/**
+	 * log probability of the tokens of a table given the topic counts (the
+	 * Dirichlet-multinomial predictive, token by token)
+	 */
+	private double logPredictive(int[] ct, int cn, int m, int[] tok) {
+		double l = 0;
+		for (int x = 0; x < tok.length; x++) {
+			int t = w[m][tok[x]];
+			l += log((ct[t] + beta) / (cn + x + V * beta));
+			ct[t]++;
+		}
+		for (int n : tok) {
+			ct[w[m][n]]--;
+		}
+		return l;
+	}
+
+	private void moveTable(int m, int[] tok, int from, int to) {
+		for (int n : tok) {
+			moveToken(m, n, from, to);
+		}
+	}
+
+	/**
+	 * samples tau ~ Dir(m_1, ..., m_K, gamma) from the table counts by topic
+	 * id (2026, B2: the second half of updateTau, also after a split or
+	 * merge)
+	 */
+	private void sampleTau() {
+		double[] mk = new double[K + 1];
+		for (int kk = 0; kk < K; kk++) {
+			mk[kk] = tables[kactive.get(kk)];
+		}
+		mk[K] = gamma;
+		double[] tt = samp.randDir(mk);
+		for (int kk = 0; kk < K; kk++) {
+			tau.set(kactive.get(kk), tt[kk]);
+		}
+		tauNew = tt[K];
+	}
+
+	/**
+	 * @return document of the token with global index i
+	 */
+	private int doc(int i) {
+		int lo = 0, hi = M;
+		// largest m with woff[m] <= i
+		while (hi - lo > 1) {
+			int mid = (lo + hi) >>> 1;
+			if (woff[mid] <= i) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/**
+	 * activates an empty topic (a gap or a new id) without tokens
+	 */
+	private int newTopic() {
+		int k;
+		if (kgaps.size() > 0) {
+			k = kgaps.first();
+			kgaps.remove(k);
+		} else {
+			k = nkt.size();
+			for (int m = 0; m < M; m++) {
+				nmk[m].add(0);
+			}
+			nkt.add(new int[V]);
+			nk.add(0);
+			tau.add(0.);
+		}
+		kactive.add(k);
+		K++;
+		if (pp.length <= K) {
+			pp = new double[K + ppstep];
+		}
+		if (tables.length < nkt.size()) {
+			tables = java.util.Arrays.copyOf(tables, nkt.size());
+		}
+		setSerial(k);
+		splitBorn.set(serials - 1);
+		return k;
+	}
+
+	private void moveToken(int m, int n, int from, int to) {
+		int t = w[m][n];
+		z[m][n] = to;
+		nmk[m].set(from, nmk[m].get(from) - 1);
+		nmk[m].set(to, nmk[m].get(to) + 1);
+		nkt.get(from)[t]--;
+		nkt.get(to)[t]++;
+		nk.set(from, nk.get(from) - 1);
+		nk.set(to, nk.get(to) + 1);
+	}
+
+	private void setSerial(int k) {
+		while (serial.size() <= k) {
+			serial.add(-1);
+		}
+		serial.set(k, serials++);
 	}
 
 	/**
@@ -817,6 +1223,26 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	}
 
 	/**
+	 * @return serial numbers of the active topics, in the order of getPhi():
+	 *         a topic keeps its number while it lives (2026, B2)
+	 */
+	public int[] getTopicSerials() {
+		int[] c = new int[K];
+		for (int kk = 0; kk < K; kk++) {
+			c[kk] = serial.get(kactive.get(kk));
+		}
+		return c;
+	}
+
+	/**
+	 * @return whether the topic with this serial number was created by a
+	 *         split (2026, B2)
+	 */
+	public boolean isSplitBorn(int serial) {
+		return splitBorn.get(serial);
+	}
+
+	/**
 	 * @return total number of tables T of the last update of tau
 	 */
 	public double getTables() {
@@ -828,6 +1254,15 @@ public class IldaGibbs implements ISimpleGibbs, ISimpleQueryGibbs, ISimplePpx {
 	 */
 	public double[] getHyper() {
 		return new double[] { alpha, beta, gamma };
+	}
+
+	/**
+	 * sets the Gamma hyperprior (shape, rate) of gamma; 2011: (5, 0.1), mean
+	 * 50 (2026, B2)
+	 */
+	public void setGammaPrior(double shape, double rate) {
+		agamma = shape;
+		bgamma = rate;
 	}
 
 	/**

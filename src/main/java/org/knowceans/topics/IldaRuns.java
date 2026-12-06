@@ -28,7 +28,7 @@ import org.knowceans.util.CokusRandom;
  * per iteration.
  *
  * <p>
- * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed]]]]]}, corpus
+ * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed [split-merge]]]]]]}, corpus
  * {@code bars} (default) or a file base such as {@code data/nips/nips};
  * Markdown to stdout.
  */
@@ -41,15 +41,17 @@ public final class IldaRuns {
         String data = args.length > 2 ? args[2] : "bars";
         int docs = args.length > 3 ? Integer.parseInt(args[3]) : 0;
         int first = args.length > 4 ? Integer.parseInt(args[4]) : 1;
+        int sm = args.length > 5 ? Integer.parseInt(args[5]) : 0;
         int niterq = 20, every = Math.max(1, niter / 5);
         boolean bars = data.equals("bars");
         int barsK = 10;
         double[][] truth = bars ? bars(barsK) : null;
         PrintStream out = System.out;
 
-        out.printf("ILDA (K0 = 0, alpha = 1, beta = 0.1, gamma = 1.5, all sampled) on %s (90/10 split), "
+        out.printf("ILDA (K0 = 0, alpha = 1, beta = 0.1, gamma = 1.5, all sampled%s) on %s (90/10 split), "
             + "%d iterations, %d query iterations; LDA with K = ILDA's K1%%, "
-            + "alpha = ILDA's alpha / K and ILDA's beta (fixed)%n%n", bars ? "10 bars (1000 x 200, corpus seed 4711)" : data
+            + "alpha = ILDA's alpha / K and ILDA's beta (fixed)%n%n",
+            sm > 0 ? ", " + sm + " split-merge proposals per iteration" : "", bars ? "10 bars (1000 x 200, corpus seed 4711)" : data
                 + (docs > 0 ? " (" + docs + " documents)" : ""), niter, niterq);
         out.println("Trace (seed, iteration: K / K1% / ppx):");
         out.println();
@@ -68,6 +70,7 @@ public final class IldaRuns {
             int[][] wq = ((NumCorpus) corpus.getTestCorpus()).getDocWords(rand);
             int V = corpus.getNumTerms();
             IldaGibbs g = new IldaGibbs(w, wq, 0, V, 1, 0.1, 1.5, rand);
+            g.splitMerge = sm;
             g.init();
             StringBuilder trace = new StringBuilder("seed " + seed + ":");
             long t0 = System.nanoTime();
@@ -78,7 +81,9 @@ public final class IldaRuns {
                     k1(g.getTopicCounts()), p));
             }
             double sec = (System.nanoTime() - t0) / 1e9 / niter;
-            out.println(trace.substring(0, trace.length() - 1));
+            out.println(trace.substring(0, trace.length() - 1) + (sm > 0 ? String.format(
+                " (splits %d / %d, merges %d / %d)", g.splitsAccepted, g.splitsProposed, g.mergesAccepted,
+                g.mergesProposed) : ""));
             int[] nk = g.getTopicCounts();
             int K1 = k1(nk);
             double ppx = ppx(g, niterq);

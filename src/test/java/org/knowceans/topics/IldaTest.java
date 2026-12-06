@@ -104,4 +104,33 @@ class IldaTest {
         g.runq(10);
         assertTrue(g.ppx() < 25, "perplexity " + g.ppx());
     }
+
+    /**
+     * The split-merge move (ROAD B2) leaves the posterior of the number of
+     * topics as Gibbs sampling alone has it: on a tiny corpus with fixed
+     * hyperparameters, long Gibbs chains give a mean K of 6.50 to 6.65 (four
+     * chains of 10^5 to 4 x 10^5 iterations), and splits and merges are
+     * accepted equally often in equilibrium.
+     */
+    @Test
+    void splitMergeKeepsThePosteriorOfK() {
+        NumCorpus c = VisCorpus.generateLdaCorpus(4, 30, 15, new CokusRandom(4711));
+        Random r = new CokusRandom(5);
+        int[][] w = c.getDocWords(r);
+        int W = Arrays.stream(w).mapToInt(x -> x.length).sum();
+        IldaGibbs g = new IldaGibbs(w, new int[0][], 0, 4, 1, 0.5, 1, r);
+        g.setFixedHyper(true);
+        g.splitMerge = 5;
+        g.init();
+        double sumK = 0;
+        int n = 30000;
+        for (int i = 0; i < n + 1000; i++) {
+            g.run(1);
+            if (i >= 1000) sumK += g.getK();
+        }
+        assertEquals(W, Arrays.stream(g.getTopicCounts()).sum());
+        assertEquals(6.57, sumK / n, 0.15, "mean K");
+        assertTrue(g.splitsAccepted > 1000, "splits " + g.splitsAccepted);
+        assertEquals(1, g.mergesAccepted / (double) g.splitsAccepted, 0.02, "merges / splits");
+    }
 }
