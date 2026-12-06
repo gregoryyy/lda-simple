@@ -96,3 +96,31 @@ structure; this run measures the cost on a real corpus only
 L = 10 reaches 2036 against 2052 for LDA with K = 20, at 2.0 against 0.35
 seconds per iteration. The small gain is plausibly the segment-level
 smoothing of the word-topic distributions, not segment structure.
+
+## 4 ILDA (HDP): [results/ilda-bars.md](results/ilda-bars.md), [results/ilda-nips.md](results/ilda-nips.md)
+
+`org.knowceans.topics.IldaRuns` (`./gradlew evalIlda`) trains the HDP
+sampler `topics.simple.IldaGibbs` from K0 = 0 topics with α, β and γ
+sampled, for several seeds, and then LDA (`topics.simple.LdaGibbs`) with
+the number of topics ILDA found (K1%, topics with at least 1 % of the
+tokens) and ILDA's final α / K and β. The bars corpus is
+`VisCorpus.generateLdaCorpus` with 10 bars (5 × 5 pixels, V = 25),
+θ ~ Dir(1), 1000 documents of 200 words and corpus seed 4711.
+
+**Bars, 500 iterations, five seeds.** Every run recovers all 10 bars.
+K1% is 10–12: one or two bars are split over two topics, which a Gibbs
+sampler that moves one token at a time does not merge (split–merge moves
+are ROAD B2). Besides these, K counts a tail of 5–15 topics with a few
+tokens each that are born and die. α converges to 9.6–9.7 (the true
+document Dirichlet has precision 10), β to about 0.07 (the bars are
+sparse). The held-out perplexity is 20.63 against 20.68 for LDA with the
+same K and hyperparameters.
+
+**Before the 2026 fixes** (the 2011 sources of `IldaGibbs` and
+`RandomSamplers`, same corpus and seeds, 300 iterations via
+`TopicRun --model ilda --corpus synthetic --eval 100`): K = 31–40,
+perplexity 22.2–22.9, α ≈ 1.5, β ≈ 0.6–0.76. With only the Antoniak
+sampler fixed, α and β were right (≈ 9, ≈ 0.1) but K = 18–41 and the
+perplexity 23.5–25.1, from the new-topic mass colliding with topic ids
+and the query reading φ by id instead of position. After the fixes, the
+same 300 iterations give K1% = 11 and 20.7–20.9 (seeds 1, 3, 5).
