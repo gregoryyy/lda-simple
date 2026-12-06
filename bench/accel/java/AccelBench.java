@@ -193,11 +193,25 @@ public final class AccelBench {
 
         @SuppressWarnings("unchecked")
         public int[] nwk() {
+            // with K fixed, the topic ids are 0 to K - 1
+            int[] out = new int[K * V];
+            try {
+                // since 2026-12-06: term-major arrays nwk[t][k]
+                java.lang.reflect.Field f = g.getClass().getDeclaredField("nwk");
+                f.setAccessible(true);
+                int[][] nwk = (int[][]) f.get(g);
+                for (int t = 0; t < V; t++)
+                    for (int k = 0; k < K; k++) out[t * K + k] = nwk[t][k];
+                return out;
+            } catch (NoSuchFieldException e) {
+                // before: boxed lists, topic rows nkt.get(k)[t]
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
             try {
                 java.lang.reflect.Field f = g.getClass().getDeclaredField("nkt");
                 f.setAccessible(true);
                 List<int[]> nkt = (List<int[]>) f.get(g);
-                int[] out = new int[K * V];
                 for (int k = 0; k < K; k++)
                     for (int t = 0; t < V; t++) out[t * K + k] = nkt.get(k)[t];
                 return out;

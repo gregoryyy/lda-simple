@@ -624,6 +624,62 @@ public class DirichletEstimation {
 	}
 
 	/**
+	 * {@link #estimateAlphaMap(int[][], int[], double, double, double)} from
+	 * the histogram of the counts (2026): the fixpoint needs the sum of
+	 * digamma(alpha + n_mk) over all cells, which equals the sum over the
+	 * distinct counts c of hist[c] digamma(alpha + c). For sparse count
+	 * matrices (topic-term counts: mostly 0) this replaces M K digamma calls
+	 * per fixpoint step by a few hundred. Same fixpoint and stopping rule;
+	 * the sums are added in another order, so the result may differ in the
+	 * last bits.
+	 * 
+	 * @param hist
+	 *            hist[c] = number of cells (rows x K columns) with count c
+	 * @param nm
+	 *            row totals (the length is the number of rows M)
+	 * @param K
+	 *            number of columns
+	 */
+	public static double estimateAlphaMapHist(long[] hist, int[] nm, int K,
+			double alpha, double a, double b) {
+		int iter = 200;
+		int M = nm.length;
+		double alpha0 = 0;
+		double prec = 1e-5;
+		int nc = 0;
+		for (long h : hist) {
+			if (h > 0) {
+				nc++;
+			}
+		}
+		int[] c = new int[nc];
+		double[] h = new double[nc];
+		for (int i = 0, j = 0; i < hist.length; i++) {
+			if (hist[i] > 0) {
+				c[j] = i;
+				h[j++] = hist[i];
+			}
+		}
+		for (int i = 0; i < iter; i++) {
+			double summ = 0, summk = 0;
+			for (int m = 0; m < M; m++) {
+				summ += digamma(K * alpha + nm[m]);
+			}
+			for (int j = 0; j < nc; j++) {
+				summk += h[j] * digamma(alpha + c[j]);
+			}
+			summ -= M * digamma(K * alpha);
+			summk -= (double) M * K * digamma(alpha);
+			alpha = (a - 1 + alpha * summk) / (b + K * summ);
+			if (Math.abs(alpha - alpha0) < prec) {
+				return alpha;
+			}
+			alpha0 = alpha;
+		}
+		return alpha;
+	}
+
+	/**
 	 * fixpoint iteration on alpha using counts as input and estimating by Polya
 	 * distribution directly. Eq. 55 in Minka (2003). This version uses a subset
 	 * of rows in nmk, indexed by mrows.
