@@ -289,7 +289,10 @@ class InfiniteLDA:
                 # r = 1..nm_k: Bernoulli(alpha * tau_k / (alpha * tau_k + r - 1))
                 # use current tau_k (if never set, approximate uniform over active topics)
                 tau_k = float(self.tau[k] if k < len(self.tau) - 1 else 1.0 / max(1, K))
-                for r in range(1, nm_k + 1):
+                # the first customer always opens a table (p = 1 for r = 1);
+                # handled explicitly to avoid 0/0 when tau_k == 0
+                mk[idx] += 1
+                for r in range(2, nm_k + 1):
                     p = (self.alpha * tau_k) / (self.alpha * tau_k + (r - 1))
                     mk[idx] += _randbernoulli(p)
         T_total = int(mk.sum())
@@ -316,10 +319,14 @@ class InfiniteLDA:
         if not self.fixedK:
             T = float(getattr(self, "T_tables", 0))
             K = float(self.K)
-            u = _randbernoulli(T / (T + self.gamma)) if (T + self.gamma) > 0 else 0
+            # Escobar & West (1995), eqs. (13)-(14) as in IldaGibbs.java:
+            # eta ~ Beta(gamma + 1, T), odds pi/(1-pi) = (a + K - 1) / (T (b - log eta))
             v = _randbeta(self.gamma + 1.0, max(T, 1.0))
-            shape = self.cfg.a_gamma + K - 1.0 + u
             rate = self.cfg.b_gamma - math.log(max(v, 1e-12))
+            a_k = self.cfg.a_gamma + K - 1.0
+            pie = a_k / (a_k + T * rate) if (a_k + T * rate) > 0 else 1.0
+            u = _randbernoulli(pie)
+            shape = a_k + u
             self.gamma = _randgamma(shape, 1.0 / max(rate, 1e-12))
         # Alpha (doc DP precision) via per-doc auxiliaries
         M = self.M
@@ -331,8 +338,10 @@ class InfiniteLDA:
             vm = _randbeta(self.alpha + 1.0, max(nm, 1))
             sum_um += um
             sum_log_vm += math.log(max(vm, 1e-12))
-        T_eff = float(self.K)  # number of components used across docs (proxy for total tables)
-        shape = self.cfg.a_alpha + T_eff - sum_um
+        # total number of tables T = sum_k m_k from the last tau update (Teh et al. 2006);
+        # T >= number of non-empty doc-topic pairs >= M >= sum_um, so shape > 0
+        T_eff = float(getattr(self, "T_tables", 0) or self.K)
+        shape = max(self.cfg.a_alpha + T_eff - sum_um, 1e-6)
         rate = self.cfg.b_alpha - sum_log_vm
         self.alpha = _randgamma(shape, 1.0 / max(rate, 1e-12))
         # Optional beta update (very rough single Newton step on symmetric Dirichlet)
@@ -415,22 +424,79 @@ def _multinomial_sample(p: np.ndarray) -> int:
 
 
 # ---------------------------------------------------------------
+# Corpus I/O (knowceans "svmlight" format, e.g. data/nips/nips.corpus)
+# ---------------------------------------------------------------
+
+def load_corpus(filebase: str, max_docs: int = 0) -> Tuple[List[List[int]], int, Optional[List[str]]]:
+    """Read <filebase>.corpus (one doc per line: ``nterms term:freq ...``)
+    and, if present, <filebase>.vocab (``term = id = ...``, one per line).
+
+    Returns (docs, V, id2word) where docs are lists of word ids (tokens
+    expanded by frequency) and id2word is None if no vocabulary exists.
+    """
+    import os
+    docs: List[List[int]] = []
+    vmax = -1
+    with open(filebase + ".corpus") as f:
+        for line in f:
+            fields = line.split()
+            doc: List[int] = []
+            for tf in fields[1:]:
+                t, c = tf.split(":")
+                t = int(t)
+                doc.extend([t] * int(c))
+                vmax = max(vmax, t)
+            docs.append(doc)
+            if max_docs and len(docs) >= max_docs:
+                break
+    id2word = None
+    V = vmax + 1
+    if os.path.exists(filebase + ".vocab"):
+        with open(filebase + ".vocab") as f:
+            id2word = [line.split("=")[0].strip() for line in f]
+        V = max(V, len(id2word))
+    return docs, V, id2word
+
+
+# ---------------------------------------------------------------
 # Example usage
 # ---------------------------------------------------------------
 if __name__ == "__main__":
-    # Tiny demo corpus (word ids 0..V-1)
-    corpus = [
-        [0,0,0,1,1,2,2,2,2],
-        [0,1,1,1,2,2,3,3],
-        [4,4,4,5,5,5,6,6],
-        [4,5,6,6,6,6,6,6],
-    ]
-    V = 7
-    cfg = HDPLDAConfig(alpha=1.0, beta=0.5, gamma=1.5, K0=1, seed=42)
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Infinite LDA (HDP) Gibbs sampler, Python port")
+    ap.add_argument("--corpus", help="corpus file base without .corpus, e.g. data/nips/nips "
+                    "(default: tiny built-in demo corpus)")
+    ap.add_argument("--docs", type=int, default=100, help="max. documents to read (0 = all)")
+    ap.add_argument("--iters", type=int, default=200)
+    ap.add_argument("--burn-in", type=int, default=50)
+    ap.add_argument("--alpha", type=float, default=1.0)
+    ap.add_argument("--beta", type=float, default=0.5)
+    ap.add_argument("--gamma", type=float, default=1.5)
+    ap.add_argument("--K0", type=int, default=1)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--top", type=int, default=5)
+    args = ap.parse_args()
+
+    if args.corpus:
+        corpus, V, id2word = load_corpus(args.corpus, args.docs)
+        print(f"loaded {len(corpus)} docs, {sum(map(len, corpus))} tokens, V = {V}")
+    else:
+        # Tiny demo corpus (word ids 0..V-1)
+        corpus = [
+            [0,0,0,1,1,2,2,2,2],
+            [0,1,1,1,2,2,3,3],
+            [4,4,4,5,5,5,6,6],
+            [4,5,6,6,6,6,6,6],
+        ]
+        V = 7
+        id2word = None
+    if id2word is None:
+        id2word = [f"w{i}" for i in range(V)]
+    cfg = HDPLDAConfig(alpha=args.alpha, beta=args.beta, gamma=args.gamma, K0=args.K0, seed=args.seed)
     model = InfiniteLDA(V, cfg)
-    model.fit(corpus, iters=200, burn_in=50)
+    model.fit(corpus, iters=args.iters, burn_in=args.burn_in)
     print("K (active):", model.K)
-    id2word = [f"w{i}" for i in range(V)]
-    for k, words in enumerate(model.get_top_words(id2word, topn=5)):
-        print(f"Topic {k}:", words)
+    for k, words in enumerate(model.get_top_words(id2word, topn=args.top)):
+        print(f"Topic {k}:", " ".join(w for w, _ in words))
     print("Perplexity (self):", model.perplexity(corpus))

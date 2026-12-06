@@ -1,4 +1,4 @@
-package org.knowceans.topics.simple;
+package org.knowceans.topics.paper;
 
 import static java.lang.Math.log;
 import static org.knowceans.util.Samplers.randBernoulli;
