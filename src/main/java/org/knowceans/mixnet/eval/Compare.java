@@ -32,8 +32,8 @@ import org.knowceans.util.CokusRandom;
  * same order and evaluate the weights in the same floating-point order, the
  * Markov states (all integer arrays with equal names) and the query
  * perplexities must be identical, bit for bit. Runs stay below the
- * hyperparameter burn-in (15 iterations), because the 2011 code never
- * estimated hyperparameters (its iteration counter was never incremented).
+ * hyperparameter burn-in (15 iterations): the 2011 estimator (damped, with
+ * DirichletEstimation) differs from the regenerated one (DirichletMap).
  *
  * <p>
  * Usage: {@code Compare [docs [iterations [seed]]]}, writes a Markdown table
@@ -57,12 +57,9 @@ public final class Compare {
             "org.knowceans.topics.cgen2011.Pam5GibbsSampler"),
         new Case("pam.mxn", Map.of("indepSamplers", "1", "fastParallel", "0"),
             "org.knowceans.topics.cgen2011.Pam5iGibbsSampler"),
+        // the 2011 constructor computed gammasum = L * gamma before it assigned the constant L = 3 (fixed 2026)
         new Case("hpam.mxn", Map.of("indepSamplers", "0", "fastParallel", "0", "runModel", "0"),
             "org.knowceans.topics.cgen2011.Hpam1GibbsSampler"),
-        // 2011 defect: the constructor computes gammasum = L * gamma before it assigns the constant L = 3,
-        // hence gammasum = 0; the regenerated sampler declares L as a constant. With the correction: identical.
-        new Case("hpam.mxn", Map.of("indepSamplers", "0", "fastParallel", "0", "runModel", "0"),
-            "org.knowceans.topics.cgen2011.Hpam1GibbsSampler", Map.of("gammasum", 3 * 0.1)),
         new Case("hpam2.mxn", Map.of("indepSamplers", "0", "fastParallel", "0"),
             "org.knowceans.topics.cgen2011.Hpam2GibbsSampler"),
         new Case("hpam2.mxn", Map.of("indepSamplers", "1", "fastParallel", "0"),
@@ -99,10 +96,7 @@ public final class Compare {
         int failed = 0;
         for (Case c : CASES) {
             Result r = run(c, models, w, wq, V, niter, seed);
-            // the uncorrected 2011 HPAM1 is expected to differ (defect documented above)
-            boolean expected = c.fix().isEmpty() && CASES.stream().anyMatch(x -> x != c && !x.fix().isEmpty()
-                && x.reference().equals(c.reference()));
-            if (!r.ok() && !expected) failed++;
+            if (!r.ok()) failed++;
             System.out.printf(Locale.ROOT, "| %s | %s | %s | %s | %.10f | %.10f | %s | %d / %d |%n", r.model(),
                 r.generated(), r.reference().replaceFirst(".*\\.", "") + (c.fix().isEmpty() ? "" : " + fix "
                     + c.fix().keySet()), String.join(", ", r.compared()), r.ppx(),

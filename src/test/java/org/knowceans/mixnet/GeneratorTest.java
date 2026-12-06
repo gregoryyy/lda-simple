@@ -123,8 +123,26 @@ class GeneratorTest {
     void reproducesReferenceSamplersBitForBit() throws Exception {
         for (Compare.Case k : Compare.CASES) {
             Compare.Result r = Compare.run(k, java.nio.file.Path.of("models"), w, wq, V, 4, 7);
-            boolean defect = k.fix().isEmpty() && k.reference().endsWith("Hpam1GibbsSampler");
-            assertEquals(!defect, r.ok(), k + " -> " + r);
+            assertTrue(r.ok(), k + " -> " + r);
         }
+    }
+
+    /** the corrected 2011 samplers count their iterations and estimate hyperparameters after 15 */
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"Pam5", "Pam5i", "Hpam1", "Hpam2", "Hpam2i"})
+    void corrected2011SamplersEstimateHyperparameters(String model) throws Exception {
+        Class<?> c = Class.forName("org.knowceans.topics.cgen2011." + model + "GibbsSampler");
+        Object s = Compare.construct(c, w, wq, V, 4, 0.1, 5);
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+        try {
+            c.getMethod("init").invoke(s);
+            c.getMethod("run", int.class).invoke(s, 17);
+        } finally {
+            System.setOut(out);
+        }
+        Field iter = c.getDeclaredField("iter");
+        iter.setAccessible(true);
+        assertEquals(17, iter.getInt(s));
     }
 }

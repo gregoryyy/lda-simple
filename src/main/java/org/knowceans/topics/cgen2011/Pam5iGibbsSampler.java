@@ -400,7 +400,8 @@ public class Pam5iGibbsSampler {
 	// Gibbs kernel
 	public void run(int niter) {
 		// iteration loop
-		for (int iter = 0; iter < niter; iter++) {
+		// 2026 fix: count the field iter (a local iter shadowed it, so estAlpha never ran)
+		for (int it = 0; it < niter; it++, iter++) {
 			System.out.println(iter);
 			// major loop, sequence [m][n]
 			for (int m = 0; m < M; m++) {
@@ -743,7 +744,8 @@ public class Pam5iGibbsSampler {
 		} // < 2
 			// hyperparameter for thetax
 			// filter nkt and nktsum though jSel index space.
-		int[] mx2j = new int[Mq * K];
+		// 2026 fix: training components (was sized by the query documents Mq)
+		int[] mx2j = new int[M *  K];
 		// for parent values
 		for (int m = 0; m < M; m++) {
 			// for parent values
@@ -767,7 +769,8 @@ public class Pam5iGibbsSampler {
 		} // < 2
 			// hyperparameter for thetay
 		// filter nkt and nktsum though jSel index space.
-		int[] my2j = new int[Mq * L];
+		// 2026 fix: training components (was sized by the query documents Mq)
+		int[] my2j = new int[M *  L];
 		// for parent values
 		for (int m = 0; m < M; m++) {
 			// for parent values
@@ -795,6 +798,21 @@ public class Pam5iGibbsSampler {
 		if (beta < 2.) {
 			beta = (beta + xbeta) / 2;
 		} // < 2
+		// 2026 fix: update the sums of the estimated hyperparameters (were left at their initial values)
+		alphasum = K * alpha;
+		betasum = V * beta;
+		for (int j = 0; j < gammasum.length; j++) {
+			gammasum[j] = 0;
+			for (double a : gamma[j]) {
+				gammasum[j] += a;
+			}
+		}
+		for (int j = 0; j < deltasum.length; j++) {
+			deltasum[j] = 0;
+			for (double a : delta[j]) {
+				deltasum[j] += a;
+			}
+		}
 	} // updateHyper
 
 	// //////////////// perplexity //////////////////

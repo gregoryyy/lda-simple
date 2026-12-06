@@ -465,7 +465,8 @@ public class Hpam2pGibbsSampler {
 			} // process
 		}; // foreach m
 			// Gibbs iterations
-		for (int iter = 0; iter < niter; iter++) {
+		// 2026 fix: count the field iter (a local iter shadowed it, so estAlpha never ran)
+		for (int it = 0; it < niter; it++, iter++) {
 			System.out.println(iter);
 			// parallel loop
 			parfor.loop(M);
@@ -592,7 +593,8 @@ public class Hpam2pGibbsSampler {
 		} // < 2
 			// hyperparameter for thetax
 		// filter nkt and nktsum though jSel index space.
-		int[] mx2j = new int[Mq * X];
+		// 2026 fix: training components (was sized by the query documents Mq)
+		int[] mx2j = new int[M *  X];
 		// for parent values
 		for (int m = 0; m < M; m++) {
 			// for parent values
@@ -620,6 +622,18 @@ public class Hpam2pGibbsSampler {
 		if (beta < 2.) {
 			beta = (beta + xbeta) / 2;
 		} // < 2
+		// 2026 fix: update the sums of the estimated hyperparameters (were left at their initial values)
+		alphasum = 0;
+		for (double a : alpha) {
+			alphasum += a;
+		}
+		betasum = V * beta;
+		for (int j = 0; j < alphaxsum.length; j++) {
+			alphaxsum[j] = 0;
+			for (double a : alphax[j]) {
+				alphaxsum[j] += a;
+			}
+		}
 	} // updateHyper
 
 	// //////////////// perplexity //////////////////
