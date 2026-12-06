@@ -335,6 +335,47 @@ option variants (joint/independent, serial/parallel, with and without
 `correctSamples`). It also checks that the committed generated sources are
 what the generator produces today. In total, 50+ tests.
 
+### 4.6 ILDA: defects and convergence
+
+The HDP sampler of knowceans-ilda 0.96 (`topics.simple.IldaGibbs`, TN2011/1)
+ran, but its number of topics did not settle. On a corpus of 10 bars (5 × 5
+pixels, 1000 documents of 200 words), it found 31–40 topics after 300
+iterations, with a held-out perplexity of 22.2–22.9 against 20.7 for the
+fixed sampler. The runs exposed one defect in the library and several in the
+sampler. Each fix is marked `2026 fix`; the paper listing
+(`topics.paper.IldaGibbs`) is kept verbatim.
+
+1. **Corrupted table counts.** The Antoniak sampler drew the number of
+   tables from a row of Stirling numbers that it took from a cache and
+   multiplied in place by powers of α. Every later call with the same
+   number of customers drew from the corrupted row: for α = 1 and 50
+   customers, 49.97 tables on average instead of 4.50. The table counts
+   drive the root weights τ and the estimates of γ and α, so the whole
+   hierarchy was off. A 2011 TODO had noted that simulating the restaurant
+   gave other counts. The sampler now simulates the restaurant exactly.
+2. **Weight of the new topic.** It was kept in the list of topic weights at
+   index K, the number of active topics. Once a topic had died, index K was
+   also the id of a live topic, and the two overwrote each other.
+3. **Query by id, read by position.** The test-time sampler built the
+   topic–word distributions by topic id and read them by position, which
+   differ once gaps exist. Test documents were evaluated against the wrong
+   topics.
+4. **Restarting iteration counter, hyperparameters over gaps, fixed K.**
+   The hyperparameters were sampled only after iteration 10 of each call
+   of `run()`. β was estimated over the first K ids, including empty ones.
+   With a fixed K, α was sampled from a Gamma with negative shape, which
+   gave 0.
+
+With only defect 1 fixed, α and β were right but K was 18–41 and the
+perplexity 23.5–25.1: the bookkeeping defects mattered as much. After all
+fixes, every seed recovers all 10 bars, with one or two split over two topics
+(10–12 topics with at least 1 % of the tokens), α converges to 9.6–9.7 (the
+true document Dirichlet has precision 10), and the perplexity, 20.63, equals
+that of LDA with the same number of topics and hyperparameters
+(`eval/results/ilda-bars.md`). The Python port had the defect of the new
+topic's weight and, in addition, put all tokens into one topic at
+initialisation; both are fixed.
+
 ## 5 Discussion
 
 * **What carried over from the thesis.** The typology and the generic full
@@ -501,7 +542,7 @@ of. The planned outline:
 
 ```sh
 ./gradlew build                 # tests, including bitwise equivalence and consistency
-eval/run.sh 100                 # eval/results/equivalence.md, models.md, models-pam5.md, ldcc-synthetic.md
+eval/run.sh 100                 # eval/results/equivalence.md, models.md, models-pam5.md, ldcc-synthetic.md, ilda-bars.md
 ./gradlew generateSamplers      # models/*.mxn -> src/generated/java
 ```
 

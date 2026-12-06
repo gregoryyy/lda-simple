@@ -19,3 +19,7 @@ Hpam2iGibbsSampler AtmGibbsSampler MmldaGibbsSampler Ett1GibbsSampler Ett2GibbsS
 ./gradlew -q evalModels -PevalArgs="20 300 4711 Pam5GibbsSampler" | tee eval/results/models-pam5.md
 echo "== sub-sequences (eval/results/ldcc-synthetic.md)"
 ./gradlew -q evalSubSequences -PevalArgs="200 5" | tee eval/results/ldcc-synthetic.md
+echo "== ILDA on bars (eval/results/ilda-bars.md)"
+./gradlew -q evalIlda -PevalArgs="500 5" | tee eval/results/ilda-bars.md
+# ILDA on NIPS (eval/results/ilda-nips.md): about an hour per seed, run separately
+# ./gradlew -q evalIlda -PevalArgs="1000 1 data/nips/nips 0 1"

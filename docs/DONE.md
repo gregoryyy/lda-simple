@@ -150,3 +150,31 @@
   `eval.SubSequenceRuns`).
 - Tests: LDCC in three option variants on the synthetic corpus and on NIPS
   (`checkState`), and the recovery of the segment topics.
+
+### 2026-12-06: ILDA fixes (ROAD B1) and split–merge (B2, started)
+
+- `util.Samplers` / `RandomSamplers.randAntoniak`: exact simulation of the
+  Chinese restaurant; the Stirling version corrupted its cache, so repeated
+  calls drew wrong table counts (GAPS A19). The deprecated
+  `randAntoniakStirling` keeps the original on a copy of the cached row.
+- `topics.simple.IldaGibbs` (`2026 fix`): separate new-topic mass, query
+  φ by position with the prior α τ_k (A20), cumulative iteration counter,
+  β estimated over the active topics, no α/γ sampling with fixed K and
+  topics kept, τ reordered in `packTopics`, stick-breaking on birth (A21),
+  quiet by default (`verbose`).
+- `VisCorpus.generateLdaCorpus(K, M, N, Random)`: reproducible bars
+  (`TopicRun --synth-seed`).
+- `topics.IldaRuns` (`./gradlew evalIlda`): ILDA over seeds against LDA at
+  ILDA's K and hyperparameters. On bars, all 10 bars recovered for every
+  seed, K1% 10–12, perplexity 20.63 against 20.68
+  ([eval/results/ilda-bars.md](../eval/results/ilda-bars.md)); before the
+  fixes K = 31–40 and perplexity 22.2–22.9.
+- Python port: new-topic mass, query prior, initialisation by the full
+  conditional, stick-breaking.
+- Paper listing: defects documented in its package Javadoc, code verbatim.
+- B2 started: split–merge on the tables of the franchise
+  (`IldaGibbs.splitMerge`), verified against long Gibbs chains;
+  `topics.IldaMovie` (`./gradlew ildaMovie`) renders the bars runs as
+  animated GIFs. Findings and next steps in TODO.
+- `IldaTest`: Antoniak means, bars recovery and consistency, fixed K,
+  split–merge posterior.
