@@ -7,7 +7,7 @@ Open questions and explicit assumptions of the 2026 revival.
   because they seemed clear enough not to ask. Check them and correct any
   that are wrong.
 
-Status: 2026-12-06 08:00. Q1–Q7 answered by the owner; Q8–Q15 are open.
+Status: 2026-12-06 07:35. Q1–Q7 answered by the owner; Q8–Q15 are open.
 
 How this file works (the convention of the Lakeshore project's `docs/GAPS.md`):
 

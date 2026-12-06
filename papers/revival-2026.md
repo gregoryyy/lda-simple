@@ -30,8 +30,8 @@ syntax tree. It then reports four results:
 4. Training runs of all generated samplers on the NIPS corpus.
 
 Section 6 asks what this means for the collaboration of humans and agents.
-The work of several years, between 2009 and 2012, was reconstructed in one
-day, in a few hours of a coding agent's work, from six prompts of about 500
+The work of several years, between 2009 and 2012, was reconstructed in
+under two hours of a coding agent's work, from five prompts of about 370
 words in total.
 
 ## 1 Introduction
@@ -162,7 +162,14 @@ sampler and compiles it in memory. It runs both samplers from the same seed
 and compares all shared integer state arrays and the query perplexity. The
 setting is 500 training and 55 test documents, 10 iterations and K = 5:
 
-<!-- equivalence -->
+| model | generated | reference | state arrays | ppx generated | ppx reference | bitwise | ms gen / ref |
+|---|---|---|---|---|---|---|---|
+| lda.mxn | LdaGibbsSampler | LdaGibbs | z, zq | 2779.9266734501 | 2779.9266734501 | **identical** | 405 / 373 |
+| pam.mxn | Pam5GibbsSampler | Pam5GibbsSampler | x, xq, y, yq, z, zq, nmx, nmxq, nmxy, nmxysum, nmxyq, nmxysumq, nmyz, nmyzsum, nmyzq, nmyzsumq, nzw, nzwsum | 2759.7542096196 | 2759.7542096196 | **identical** | 8140 / 15632 |
+| pam.mxn | Pam5iGibbsSampler | Pam5iGibbsSampler | x, xq, y, yq, z, zq, nmx, nmxq, nmxy, nmxysum, nmxyq, nmxysumq, nmyz, nmyzsum, nmyzq, nmyzsumq, nzw, nzwsum | 2758.1581874295 | 2758.1581874295 | **identical** | 1264 / 1311 |
+| hpam.mxn | Hpam1GibbsSampler | Hpam1GibbsSampler | x, xq, y, yq, l, nmx, nmxq, nmxy, nmxysum, nmxyq, nmxysumq, nxyl, nxylsum, nkw, nkwsum | 2870.6385755387 | 2870.6385755387 | **identical** | 5562 / 5566 |
+| hpam2.mxn | Hpam2GibbsSampler | Hpam2GibbsSampler | x, xq, y, yq, nmx, nmxq, nmxy, nmxysum, nmxyq, nmxysumq, nkw, nkwsum | 2652.5439064245 | 2652.5439064245 | **identical** | 1294 / 2573 |
+| hpam2.mxn | Hpam2iGibbsSampler | Hpam2iGibbsSampler | x, xq, y, yq, nmx, nmxq, nmxy, nmxysum, nmxyq, nmxysumq, nkw, nkwsum | 2787.7185671922 | 2787.7185671922 | **identical** | 1132 / 1408 |
 
 The parallel variants are not deterministic and are checked for consistency
 only.
@@ -222,22 +229,45 @@ script: K = 20 (PAM4: X = Y = 10; hPAM2: 15), α = β = 0.1, hyperparameters
 estimated after 15 iterations, 100 iterations. Perplexity is measured on the
 174 held-out documents after 20 query iterations, before and after training:
 
-<!-- models -->
+| sampler | ppx before | ppx after | s / iteration | state after training |
+|---|---|---|---|---|
+| LdaGibbsSampler | 2991.1 | 2042.2 | 0.30 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, alpha = 0.11880, beta = 0.05910 |
+| Pam4GibbsSampler | 3004.7 | 2228.2 | 2.45 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, X = 10, Y = 10, V = 13649, alpha[0] = 0.41612, alphax[0][0] = 0.01971, beta = 0.09471 |
+| Hpam1ipGibbsSampler | 3002.9 | 2132.0 | 2.48 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, L = 3, X = 20, Y = 20, V = 13649, alpha[0] = 0.18622, alphax[0][0] = 0.04430, gamma = 0.31100, beta = 0.03036 |
+| Hpam2iGibbsSampler | 2991.4 | 2146.5 | 0.88 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, X = 15, Y = 15, V = 13649, alpha[0] = 0.29453, alphax[0][0] = 0.17203, beta = 0.04992 |
+| AtmGibbsSampler | 3014.6 | 2683.2 | 0.52 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, A = 2037, alpha = 0.06601, beta = 0.05288 |
+| MmldaGibbsSampler | 2992.0 | 2047.4 | 0.30 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, WT = 1566, WTq = 174, K = 20, V = 13649, T = 51, alpha = 0.12860, beta = 0.05779, gamma = 0.03723 |
+| Ett1GibbsSampler | 3014.5 | 2680.2 | 0.55 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, WC = 1566, WCq = 174, K = 20, V = 13649, C = 51, A = 2037, alpha = 0.06677, beta = 0.05236, gamma = 0.02775 |
+| Ett2GibbsSampler | 3014.5 | 2802.1 | 1.93 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, A = 2037, C = 51, alpha = 0.00138, beta = 0.19932, gamma = 0.00254 |
+| Ett3GibbsSampler | 3016.4 | 2648.8 | 0.82 | M = 1566, Mq = 174, W = 2066456, Wq = 234919, K = 20, V = 13649, A = 2037, C = 51, alpha = 0.04939, gamma = 0.27549, beta = 0.06558 |
 
 PAM5 samples its three topic levels jointly over 20 × 20 × 20 values per
 token, which is too slow for the full corpus. It runs on 300 documents and 20
 iterations:
 
-<!-- pam5 -->
+| sampler | ppx before | ppx after | s / iteration | state after training |
+|---|---|---|---|---|
+| Pam5GibbsSampler | 3021.4 | 2398.7 | 43.04 | M = 270, Mq = 30, W = 363777, Wq = 37440, K = 20, L = 20, J = 20, V = 13649, alpha = 0.63660, gamma[0][0] = 0.12155, delta[0][0] = 0.05587, beta = 0.02887 |
 
 **Observations.**
 
-* LDA, PAM4, hPAM2 and MM-LDA improve the held-out perplexity substantially.
-* MM-LDA is close to LDA, since one label per document adds little.
-* The author models (ATM, ETT1–3) improve little, because their query
-  likelihood depends only on the trained topics of the test documents'
-  authors. Many of these authors have no training document under a random
-  document split.
+* LDA, PAM4, hPAM1, hPAM2 and MM-LDA reduce the held-out perplexity by
+  25–32 % (LDA: 2991 → 2042). MM-LDA is close to LDA (2047), since one
+  label per document adds little.
+* PAM4 (X = Y = 10) ends above LDA with K = 20 (2228 versus 2042). With
+  only 10 sub-topics, it has half as many word distributions.
+* The author models reduce perplexity by only 11–12 % (ATM 2683, ETT1 2680,
+  ETT3 2649). Their query likelihood depends only on the trained topics of
+  the test documents' authors, and many of these authors have no training
+  document under a random document split. ETT3 is the best of them, presumably
+  because its tag branch adds a topic source that does not depend on the
+  author.
+* ETT2 improves least (2802). Its hyperparameter estimation drives α to
+  0.0014 and γ to 0.0025, which makes the author–topic and topic–tag
+  distributions nearly deterministic. A plausible reason: with a single tag per
+  document, the tag edge pulls every word of a document toward the topics
+  of its one label. This would be a property of the setting (tracks as tags) and is to be
+  re-examined with real tag data (GAPS Q8).
 
 The thesis instead measured document completion and retrieval quality,
 which are not implemented here. A split that keeps test authors in training
@@ -274,12 +304,16 @@ what the generator produces today. In total, 50+ tests.
 
 ## 6 From years to hours: a human–agent collaboration
 
-The revival was done in one session of a coding agent on 2026-12-06, from
-05:40 to <!-- end time --> UTC. The author's prompts are logged in
-[`docs/sessions/2026-12-06-revival.md`](../docs/sessions/2026-12-06-revival.md):
-six prompts of about 500 words in total, the longest of about 150. The
-stages that the original work took several years for, from 2009 to 2012,
-map to hours or minutes in the session:
+The revival was done in one session of a coding agent on 2026-12-06. The
+author's prompts are logged in
+[`docs/sessions/2026-12-06-revival.md`](../docs/sessions/2026-12-06-revival.md).
+The code, the generator extension and the answers to the open questions
+came from the first five prompts, about 370 words in total, sent between
+05:40 and 06:58 UTC. The last commit of that work was at 07:19. Two more
+prompts asked for this section, the mixture-networks paper and a roadmap.
+With them and the training runs, the session ended at 07:33. The stages
+that took the original work several years, from 2009 to 2012, map to
+hours or minutes in the session:
 
 | original work | years | session | elapsed |
 |---|---|---|---|
