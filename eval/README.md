@@ -124,3 +124,8 @@ sampler fixed, α and β were right (≈ 9, ≈ 0.1) but K = 18–41 and the
 perplexity 23.5–25.1, from the new-topic mass colliding with topic ids
 and the query reading φ by id instead of position. After the fixes, the
 same 300 iterations give K1% = 11 and 20.7–20.9 (seeds 1, 3, 5).
+
+**Split–merge (ROAD B2):** [results/ilda-splitmerge.md](results/ilda-splitmerge.md).
+With 20 proposals per iteration (`evalIlda -PevalArgs="500 5 bars 0 1 20"`),
+all bars are still recovered, but the topics fragment (K1% 21.6 against
+11.0) at the same perplexity; merges are almost never accepted.
