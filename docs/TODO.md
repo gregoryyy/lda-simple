@@ -84,8 +84,23 @@ bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
 - [ ] **Paper listing** (`topics.paper.IldaGibbs`): run it on bars with the
       fixed library to document what its own defects do (kept verbatim).
 - [ ] **Python port:** stick-breaking and initialisation fixed, but it
-      remains slow (pure Python loops); vectorise or document its limits.
-      Mirror split–merge only if needed.
+      remains slow (pure Python loops). Compile the sweep with numba, which
+      runs the LDA kernel as fast as C and Java with flat arrays
+      ([ACCEL.md](ACCEL.md)). Mirror split–merge only if needed.
+- [x] **Speed** (2026-12-06, [ACCEL.md](ACCEL.md)): primitive arrays instead
+      of boxed lists (the same chain bit for bit, 2.9× per sweep), beta
+      estimated from the histogram of the counts (the digamma calls of its
+      fixed point were most of an iteration on NIPS); together 4.8× on NIPS
+      over the first 214 iterations, about 7× at K = 350.
+- [ ] **Sparse ILDA sweep:** SparseLDA buckets for `IldaGibbs` (the
+      new-topic weight alpha tau_new / V in the smoothing bucket); then the
+      doubly sparse parallel HDP sampler of Terenin et al. (EMNLP 2020).
+- [ ] **B1 on NIPS, K runs away:** with the 2011 hyperpriors, K grows
+      without bound (seed 1: K 89 at iteration 200, 361 at 351) while K1%
+      stays near 20; beta falls (0.034 to 0.012) and gamma rises (14 to 57).
+      Smaller beta allows narrower topics, and more topics raise gamma.
+      Check the beta hyperprior (Gamma(0.1, 0.1)) and the gamma
+      hyperprior (Gamma(5, 0.1)), or beta fixed, before the long runs.
 
 ## C target (GAPS Q6: estimate)
 
@@ -106,6 +121,10 @@ also valid C.
 
 ## Meta-sampler: options
 
+- [ ] **Faster kernels** ([ACCEL.md](ACCEL.md)): term-major topic-term
+      counts and cached denominators in the generated code (2× for LDA,
+      same chain); sparse buckets as the first fast kernel (ROAD C1); the
+      Vector API behind an option while it is an incubator module.
 - [ ] `fastSerial` (Ch. 8): bound-based fast sampling. Only a marker comment
       is generated today.
 - [ ] `syncMode = 1`, split state (copy counts per thread and merge after each

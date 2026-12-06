@@ -178,3 +178,21 @@
   animated GIFs. Findings and next steps in TODO.
 - `IldaTest`: Antoniak means, bars recovery and consistency, fixed K,
   split–merge posterior.
+
+### 2026-12-06: acceleration study and a faster `IldaGibbs`
+
+- [docs/ACCEL.md](ACCEL.md): the same LDA Gibbs kernel in Java (plain,
+  flat arrays, Vector API, SparseLDA), C, Rust and Python (pure, NumPy,
+  numba, PyTorch blocked Gibbs and CVB0) on NIPS at K = 100 and 1000, with
+  a literature check of sparse, alias and GPU samplers. Tuned Java is
+  within 1.0–1.6× of C, Rust is as fast as C, numba as fast as both;
+  SparseLDA is 20× faster than `LdaGibbs` at K = 1000. Kernels in
+  `bench/accel/`, numbers in
+  [eval/results/accel-lda.md](../eval/results/accel-lda.md).
+- `topics.simple.IldaGibbs`: primitive arrays instead of boxed lists
+  (term-major topic-term counts); the same chain bit for bit
+  (`IldaEquivalenceTest` against `IldaGibbsBoxed`, the previous version in
+  the tests), 2.9× per sweep. β estimated from the histogram of the
+  counts (`DirichletEstimation.estimateAlphaMapHist`, `betaHistogram`):
+  profiling had shown most of an iteration in its digamma calls. Together
+  4.8× faster on NIPS over the first 214 iterations, about 7× at K = 350.

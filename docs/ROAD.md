@@ -165,6 +165,16 @@ deterministic.
 **C3 Later: architecture-aware generation** (thesis Sec. 11.3). GPU kernels
 from the same AST, after the C target (TODO, estimated at 4–6 days).
 
+**Acceleration study (2026-12-06, [ACCEL.md](ACCEL.md)).** The same LDA
+kernel in Java, C, Rust and Python on NIPS: tuned Java (term-major counts,
+Vector API) is within 1.0–1.6× of C, Rust is as fast as C, numba matches
+both; SparseLDA is 20× faster than the plain Java kernel at K = 1000.
+Consequences for C: the generator should first emit term-major layouts and
+sparse buckets (C1; the w-term product determines the buckets), and treat the
+Vector API as an option. A C target pays off for interoperability, not for
+speed. GPUs serve the batch algorithms (blocked Gibbs, CVB of theme E) via
+PyTorch or JAX before generated CUDA kernels.
+
 ---
 
 ## D Non-parametric nodes: the HDP as a kernel (thesis Sec. 5.5)
