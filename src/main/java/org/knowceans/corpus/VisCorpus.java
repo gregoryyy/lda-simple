@@ -81,4 +81,64 @@ public class VisCorpus {
 		}
 		return nc;
 	}
+
+	/**
+	 * 2026: the bars data of the HDP demo of Teh's npbayes package (testbars,
+	 * genbars; re-implemented from its description): imsize x imsize pixels,
+	 * 2 imsize bars, each a uniform distribution over one row or column plus
+	 * noise / imsize^2 on every pixel (normalised). Each document draws 1 to
+	 * 3 distinct bars (uniformly), mixes them equally and draws Nm words. The
+	 * demo uses imsize 5, noise 0.01, M = 50, Nm = 50, a fixed base measure
+	 * of 1 / imsize per pixel and Gamma(1, 1) priors on both concentration
+	 * parameters. Bar k &lt; imsize is row k (terms k imsize + i), bar imsize + k
+	 * column k (terms i imsize + k), as in {@link #generateLdaCorpus}.
+	 */
+	public static NumCorpus generateTehBarsCorpus(int imsize, double noise,
+			int M, int Nm, java.util.Random rand) {
+		NumCorpus nc = new NumCorpus();
+		nc.docs = new Document[M];
+		int V = imsize * imsize, K = 2 * imsize;
+		nc.numTerms = V;
+		nc.numDocs = M;
+		nc.numWords = M * Nm;
+		double[][] phi = new double[K][V];
+		for (int k = 0; k < imsize; k++) {
+			for (int i = 0; i < V; i++) {
+				phi[k][i] = phi[k + imsize][i] = noise / V;
+			}
+			for (int i = 0; i < imsize; i++) {
+				phi[k][i + k * imsize] += 1. / imsize;
+				phi[k + imsize][i * imsize + k] += 1. / imsize;
+			}
+		}
+		for (double[] p : phi) {
+			double sum = 0;
+			for (double x : p) sum += x;
+			for (int i = 0; i < V; i++) p[i] /= sum;
+		}
+		RandomSamplers samp = new RandomSamplers(rand);
+		for (int m = 0; m < M; m++) {
+			int nb = 1 + rand.nextInt(3);
+			// nb distinct bars: a partial Fisher-Yates shuffle
+			int[] perm = new int[K];
+			for (int k = 0; k < K; k++) perm[k] = k;
+			double[] theta = new double[V];
+			for (int b = 0; b < nb; b++) {
+				int r = b + rand.nextInt(K - b);
+				int x = perm[b];
+				perm[b] = perm[r];
+				perm[r] = x;
+				for (int i = 0; i < V; i++) theta[i] += phi[perm[b]][i] / nb;
+			}
+			int[] doc = new int[Nm];
+			for (int n = 0; n < Nm; n++) {
+				doc[n] = samp.randMult(theta);
+			}
+			Document d = new Document();
+			d.setWords(doc);
+			d.compile();
+			nc.docs[m] = d;
+		}
+		return nc;
+	}
 }

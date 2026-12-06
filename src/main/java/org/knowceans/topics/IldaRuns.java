@@ -29,7 +29,8 @@ import org.knowceans.util.CokusRandom;
  *
  * <p>
  * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed [split-merge [report]]]]]]]}, corpus
- * {@code bars} (default) or a file base such as {@code data/nips/nips};
+ * {@code bars} (default), {@code tehbars} (the bars demo of Teh's npbayes,
+ * {@link VisCorpus#generateTehBarsCorpus}) or a file base such as {@code data/nips/nips};
  * Markdown to stdout; progress every report iterations (default 10) to stderr.
  * Options anywhere: {@code --alpha=}, {@code --beta=}, {@code --gamma=} (initial
  * values, default 1, 0.1, 1.5), {@code --estimate-beta} (the 2011 MAP estimate;
@@ -65,7 +66,7 @@ public final class IldaRuns {
         int niterq = 20, every = Math.max(1, niter / 5);
         // progress on stderr every `report` iterations, with the perplexity every `every`
         int report = args.length > 6 ? Integer.parseInt(args[6]) : 10;
-        boolean bars = data.equals("bars");
+        boolean bars = data.equals("bars") || data.equals("tehbars");
         int barsK = 10;
         double[][] truth = bars ? bars(barsK) : null;
         PrintStream out = System.out;
@@ -78,7 +79,10 @@ public final class IldaRuns {
                 + (betaPrior != null ? ", beta prior Gamma(" + betaPrior[0] + ", " + betaPrior[1] + ")" : "")
                 + (gammaPrior != null ? ", gamma ~ Gamma(" + gammaPrior[0] + ", " + gammaPrior[1] + ")" : "")
                 + (alphaPrior == null && gammaPrior == null ? ", 2011 hyperpriors of alpha and gamma" : ""),
-            sm > 0 ? ", " + sm + " split-merge proposals per iteration" : "", bars ? "10 bars (1000 x 200, corpus seed 4711)" : data
+            sm > 0 ? ", " + sm + " split-merge proposals per iteration" : "", data.equals("bars")
+                ? "10 bars (1000 x 200, corpus seed 4711)" : data.equals("tehbars")
+                ? "Teh's bars demo (" + (docs > 0 ? docs : 50) + " x 50, 1-3 bars per document, noise 0.01, corpus seed 4711)"
+                : data
                 + (docs > 0 ? " (" + docs + " documents)" : ""), niter, niterq);
         out.println("Trace (seed, iteration: K / K1% / ppx):");
         out.println();
@@ -177,6 +181,11 @@ public final class IldaRuns {
     static NumCorpus corpus(String data, int docs, int barsK) {
         if (data.equals("bars")) {
             return VisCorpus.generateLdaCorpus(barsK, 1000, 200, new CokusRandom(4711));
+        }
+        if (data.equals("tehbars")) {
+            // the bars demo of Teh's npbayes package; docs > 0: number of documents
+            return VisCorpus.generateTehBarsCorpus(barsK / 2, 0.01, docs > 0 ? docs : 50, 50,
+                new CokusRandom(4711));
         }
         NumCorpus c = new NumCorpus(data + ".corpus");
         if (docs > 0) c.reduce(docs, new CokusRandom(4711));
