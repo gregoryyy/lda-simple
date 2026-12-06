@@ -120,7 +120,7 @@ tasks.register<JavaExec>("evalSubSequences") {
 
 tasks.register<JavaExec>("evalIlda") {
     group = "topics"
-    description = "ILDA (HDP) convergence runs against LDA (-PevalArgs=\"iter seeds [bars|corpus [docs]]\")"
+    description = "ILDA (HDP) convergence runs against LDA (-PevalArgs=\"iter seeds [bars|tehbars|corpus [docs [first [splitMerge [report]]]]] [--beta=0.5 ...]\")"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass = "org.knowceans.topics.IldaRuns"
     args((findProperty("evalArgs") as String? ?: "500 5").split(" "))

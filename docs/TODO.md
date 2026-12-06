@@ -58,10 +58,17 @@ Fixed on 2026-12-06: the Antoniak table sampler of the library and the
 bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
 `eval/results/ilda-bars.md`. Split–merge started (B2).
 
-- [ ] **B1 NIPS runs:** three seeds of 1000 iterations against LDA at ILDA's
-      K and hyperparameters (`IldaRuns 1000 1 data/nips/nips 0 <seed>`), into
-      `eval/results/ilda-nips.md`; then B1 in DONE, ROAD, the revival report
-      (a section on the ILDA defects), eval/README and `eval/run.sh`.
+- [x] **B1 NIPS runs** (2026-12-06, `eval/results/ilda-nips.md`): three
+      seeds of 1000 iterations with beta fixed at 0.5 and 0.1, against LDA
+      at ILDA's K1% and K. beta 0.5: K 18–22, the perplexity of LDA; beta
+      0.1: K1% 27–30, perplexity about 15 % lower, below LDA.
+- [ ] **B1 on NIPS, beta 0.1:** K is still growing at iteration 1000 (94–95,
+      about 10 per 200 iterations, small topics), while K1%, alpha, gamma and
+      the perplexity have levelled off. Run longer (3000 iterations, now about
+      half an hour), and choose beta by held-out perplexity or sample it under
+      a prior with shape above 1 (Metropolis–Hastings on log beta with the
+      Dirichlet-multinomial likelihood), checking that the feedback below does
+      not return.
 - [ ] **B1 on bars:** one or two bars stay split over two topics (K1% 10–12
       instead of 10). The duplicate topic also absorbs tokens of other
       bars, so a merge alone does not resolve it.
@@ -95,12 +102,18 @@ bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
 - [ ] **Sparse ILDA sweep:** SparseLDA buckets for `IldaGibbs` (the
       new-topic weight alpha tau_new / V in the smoothing bucket); then the
       doubly sparse parallel HDP sampler of Terenin et al. (EMNLP 2020).
-- [ ] **B1 on NIPS, K runs away:** with the 2011 hyperpriors, K grows
-      without bound (seed 1: K 89 at iteration 200, 361 at 351) while K1%
-      stays near 20; beta falls (0.034 to 0.012) and gamma rises (14 to 57).
-      Smaller beta allows narrower topics, and more topics raise gamma.
-      Check the beta hyperprior (Gamma(0.1, 0.1)) and the gamma
-      hyperprior (Gamma(5, 0.1)), or beta fixed, before the long runs.
+- [x] **B1 on NIPS, K runs away** (2026-12-06): with beta estimated by
+      the 2011 MAP fixed point (Gamma(0.1, 0.1) prior), beta and K feed each
+      other (K 1018, beta 0.006 at iteration 485). beta is now fixed by
+      default, as in Teh et al. (2006) and Teh's npbayes code
+      ([teh-npbayes.md](teh-npbayes.md)); `IldaRuns --estimate-beta` keeps
+      the 2011 behaviour. Bars: `ilda-bars.md` still has the 2011 estimate
+      (beta about 0.07); rerun with beta fixed when the bars results are next
+      regenerated.
+- [ ] **DP trees** (ROAD D): npbayes builds any tree of DPs with a parent
+      index per DP and shared concentration parameters; the same for
+      `IldaGibbs` would give grouped and nested corpora (corpus, group,
+      document).
 
 ## C target (GAPS Q6: estimate)
 

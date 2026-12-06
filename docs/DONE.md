@@ -196,3 +196,22 @@
   counts (`DirichletEstimation.estimateAlphaMapHist`, `betaHistogram`):
   profiling had shown most of an iteration in its digamma calls. Together
   4.8× faster on NIPS over the first 214 iterations, about 7× at K = 350.
+
+### 2026-12-06: β fixed, Teh's npbayes, ILDA on NIPS (B1)
+
+- The NIPS runs with the 2011 settings did not converge: β, estimated by
+  its MAP fixed point under a Gamma(0.1, 0.1) prior, and K feed each other
+  (K 1018, β 0.006 at iteration 485). `IldaGibbs` keeps β fixed by default
+  (`setFixedBeta`, `2026 fix`), as Teh et al. (2006) do; α and γ are still
+  sampled. `IldaRuns` takes `--alpha=`, `--beta=`, `--gamma=`,
+  `--estimate-beta` and Gamma hyperpriors `--alpha-prior=shape,rate` etc.
+- [teh-npbayes.md](teh-npbayes.md): `IldaGibbs` against Teh's npbayes HDP
+  code (read, not copied). The 2026 fixes match it at every step where the
+  2011 code differed; the remaining differences are the deletion of empty
+  topics, the start, the evaluation and DP trees. Teh's bars demo as the
+  corpus `tehbars` (`VisCorpus.generateTehBarsCorpus`): all 10 bars in
+  every seed ([ilda-tehbars.md](../eval/results/ilda-tehbars.md)).
+- [ilda-nips.md](../eval/results/ilda-nips.md): three seeds of 1000
+  iterations, 5–10 minutes each with the array version. β 0.5: K 18–22 at the
+  perplexity of LDA; β 0.1: K1% 27–30 at a 15 % lower perplexity, K still
+  growing slowly.

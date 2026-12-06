@@ -21,5 +21,10 @@ echo "== sub-sequences (eval/results/ldcc-synthetic.md)"
 ./gradlew -q evalSubSequences -PevalArgs="200 5" | tee eval/results/ldcc-synthetic.md
 echo "== ILDA on bars (eval/results/ilda-bars.md)"
 ./gradlew -q evalIlda -PevalArgs="500 5" | tee eval/results/ilda-bars.md
-# ILDA on NIPS (eval/results/ilda-nips.md): about an hour per seed, run separately
-# ./gradlew -q evalIlda -PevalArgs="1000 1 data/nips/nips 0 1"
+echo "== ILDA on Teh's bars demo (eval/results/ilda-tehbars.md, three tables)"
+./gradlew -q evalIlda -PevalArgs="1000 5 tehbars 0 1 0 1000 --beta=0.2 --alpha-prior=1,1 --gamma-prior=1,1"
+# ILDA on NIPS (eval/results/ilda-nips.md): 5-10 minutes per run with beta fixed;
+# the tables there were assembled from these six runs
+# for b in 0.5 0.1; do for s in 1 3 5; do
+#   ./gradlew -q evalIlda -PevalArgs="1000 1 data/nips/nips 0 $s 0 10 --beta=$b"
+# done; done

@@ -96,7 +96,12 @@ NIPS perplexity is at least that of LDA.
 `IldaGibbs` bookkeeping, Python port). On bars, every seed recovers all 10
 bars, with one or two split over two topics (K1% 10–12), at the perplexity
 of LDA with the same K and hyperparameters (`eval/results/ilda-bars.md`).
-NIPS runs pending (TODO).
+On NIPS, K ran away with the 2011 estimate of β (β and K feed each other);
+with β fixed, as in Teh et al. (2006) and Teh's npbayes code
+(`docs/teh-npbayes.md`), K settles at 18–22 for β = 0.5 at the perplexity of
+LDA, and for β = 0.1 K1% is 27–30 at a 15 % lower perplexity, with K still
+growing slowly after 1000 iterations (`eval/results/ilda-nips.md`). Open:
+β 0.1 to convergence, and a stable way to learn β (TODO).
 
 **B2 Visual convergence runs.** Render the topic–word matrices of the bars
 corpus as images per iteration (`TopicMatrixPanel`, headless, to PNG and an
