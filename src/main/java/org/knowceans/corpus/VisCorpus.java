@@ -35,6 +35,18 @@ public class VisCorpus {
 	 * @return
 	 */
 	public static NumCorpus generateLdaCorpus(int K, int M, int Nm) {
+		return generateLdaCorpus(K, M, Nm, null);
+	}
+
+	/**
+	 * 2026 fix: the same with a given random number generator, so the bars
+	 * corpus can be reproduced (the original always used an unseeded one)
+	 * 
+	 * @param rand
+	 *            random number generator, null for an unseeded one
+	 */
+	public static NumCorpus generateLdaCorpus(int K, int M, int Nm,
+			java.util.Random rand) {
 		NumCorpus nc = new NumCorpus();
 		nc.docs = new Document[M];
 		int K2 = K >> 1;
@@ -53,7 +65,8 @@ public class VisCorpus {
 				phi[k + K2][i * K2 + k] = 1. / K2;
 			}
 		}
-		RandomSamplers samp = new RandomSamplers();
+		RandomSamplers samp = rand == null ? new RandomSamplers()
+				: new RandomSamplers(rand);
 		for (int m = 0; m < M; m++) {
 			double[] theta = samp.randDir(1., K);
 			int[] doc = new int[Nm];

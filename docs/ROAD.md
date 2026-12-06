@@ -92,6 +92,12 @@ the same in the Python port.
 `eval/results/`. K stabilises on bars at the true number of bars, and the
 NIPS perplexity is at least that of LDA.
 
+*Status 2026-12-06:* the defects are fixed (library Antoniak sampler,
+`IldaGibbs` bookkeeping, Python port). On bars, every seed recovers all 10
+bars, with one or two split over two topics (K1% 10–12), at the perplexity
+of LDA with the same K and hyperparameters (`eval/results/ilda-bars.md`).
+NIPS runs pending (TODO).
+
 **B2 Visual convergence runs.** Render the topic–word matrices of the bars
 corpus as images per iteration (`TopicMatrixPanel`, headless, to PNG and an
 animation). Show:
@@ -105,6 +111,33 @@ animation). Show:
 
 *Done when:* the animations are in `eval/results/`, and split–merge is an
 option with a measured effect on the convergence speed of K.
+
+*Status 2026-12-06 (started):* headless animations (`topics.IldaMovie`) and
+a split–merge move on the tables of the franchise, verified against long
+Gibbs chains on a tiny corpus. On bars, it fragments the topics instead of
+merging the split bar; the open questions are in TODO.
+
+**B3 Alternative HDP formulations.** ILDA implements the direct-assignment
+sampler of Teh et al. (2006). Implement the other formulations of that
+paper and of later work, as samplers beside `IldaGibbs`, with the same
+interfaces:
+* the **Chinese restaurant franchise** with explicit table and dish
+  assignments, and the **augmented representation** (Teh et al. 2006);
+* **table indicators** instead of table counts (Chen, Du & Buntine 2011),
+  which also cover the Pitman–Yor case;
+* **split–merge** for the HDP (Wang & Blei 2012), shared with B2;
+* a truncated or **weak-limit** version (finite Dirichlet with K_max,
+  Ishwaran & James 2001; Fox et al. 2011), the bridge to finite LDA;
+* the variational ones: **collapsed variational HDP** (Teh, Kurihara &
+  Welling 2007) and **online variational HDP** (Wang, Paisley & Blei 2011),
+  which belong to theme E.
+
+Compare them on bars and NIPS (the B1 runs): K and K1%, perplexity, the
+mixing of K (autocorrelation, effective sample size) and time per
+iteration.
+*Needs:* B1.
+*Done when:* the comparison is in `eval/results/` and says which
+formulation the HDP kernel (D1) should generate.
 
 ---
 
@@ -160,6 +193,23 @@ generated non-parametric ATM, PAM and ETT models with their finite versions.
 Measure perplexity, the K found, and the retrieval quality of the ETT
 models.
 
+**D4 The infinite Gaussian mixture model** (Rasmussen, NIPS 2000). First a
+hand-written Gibbs sampler as the reference, as `IldaGibbs` is for ILDA:
+* a Dirichlet process over the components (CRP indicators, α sampled);
+* Gaussian components with Rasmussen's hierarchical priors on the means
+  and precisions, and the collapsed conjugate variant
+  (normal–inverse-Wishart, Neal 2000, Algorithm 3) for comparison (Görür &
+  Rasmussen 2010 compare the two base distributions);
+* synthetic data with a known number of clusters first, then a real data
+  set.
+
+Then write it as a mixture-network script and generate it: one DP node over
+a Gaussian (N4) leaf.
+*Needs:* N4 non-discrete components (A1, TODO) and the DP node (D1).
+*Done when:* the generated sampler reproduces the hand-written one bit for
+bit (collapsed variant) and finds the true number of clusters on the
+synthetic data.
+
 ---
 
 ## E Collapsed variational Bayes
@@ -173,16 +223,56 @@ updates have the same structure as the Gibbs full conditionals, with counts
 replaced by expected counts (CVB0: no variance correction). Unlike Gibbs
 sampling, it is deterministic, so convergence can be monitored exactly.
 
-**E1** Generate CVB0 updates from the same AST. The full conditional facet
-becomes an expected-count update; the state is a distribution per token
-instead of a sample. Start with LDA and PAM4.
+**E0 Derivation for the basic structures.** Derive collapsed variational
+updates for the mixture-network structures the way thesis Ch. 4 derives the
+Gibbs full conditionals: per structure (N1, N2, C, E, ...), the
+variational distribution of the hidden edges with the parameters
+integrated out, its update as expected counts (CVB0) and with the
+second-order correction (CVB), and the lower bound. Check against the
+literature:
+* Teh, Newman & Welling, *A collapsed variational Bayesian inference
+  algorithm for LDA*, NIPS 2006, the original CVB;
+* Asuncion, Welling, Smyth & Teh, *On smoothing and inference for topic
+  models*, UAI 2009, CVB0 and its relation to Gibbs sampling and MAP;
+* Sato & Nakagawa, *Rethinking collapsed variational Bayes inference for
+  LDA*, ICML 2012, why CVB0 works;
+* Teh, Kurihara & Welling, *Collapsed variational inference for HDP*,
+  NIPS 2007, and Kurihara, Welling & Teh, *Collapsed variational Dirichlet
+  process mixture models*, IJCAI 2007, for theme D;
+* Sung, Ghahramani & Bang, *Latent-space variational Bayes*, TPAMI 2008,
+  and Hensman, Rattray & Lawrence, *Fast variational inference in the
+  conjugate exponential family*, NIPS 2012: collapsing as a general
+  method;
+* Foulds et al., *Stochastic collapsed variational Bayesian inference for
+  LDA*, KDD 2013, for scale;
+* the author's own paper on collapsed variational inference for generic
+  topic models, which the author is locating.
+
+**Can the topic field be reused?** To be checked against Ch. 7, which
+the revival has not yet re-read: if the topic field holds, as mean-field VB
+for LDA does, a variational distribution per token over the values of its
+hidden edges, with updates that read expected log parameters, then CVB keeps the
+per-token distributions but replaces the expected log parameters by expected
+counts (CVB0) or by a Gaussian approximation of the counts (CVB). The
+hypothesis to check: the field and its bookkeeping (expected counts per
+node and group) carry over; only the update formula per node changes,
+and the parameter factors of Ch. 7 drop out. E0 decides this, structure by
+structure.
+
+**E1 Modular CVB from the same AST.** The hypothesis: the CVB updates
+modularise like the Gibbs full conditionals, as one factor per node and
+edge that the generator assembles (the facets of the Gibbs kernel). The
+full conditional facet becomes an expected-count update; the state is a
+distribution per token instead of a sample, as in the topic field. Start
+with LDA and PAM4, then the structures as E0 derives them.
 **E2** CVB with the second-order (variance) correction, for comparison.
 **E3** Compare with the generated Gibbs samplers on NIPS: perplexity,
 convergence time, determinism.
 
-*Needs:* the author's paper on collapsed variational inference for generic
-topic models, which the author is locating, as the reference for the
-derivation.
+*Needs:* E0 for E1–E3; the author's paper as a reference for E0.
+*Done when:* E0's derivations are in `papers/` and checked against the
+literature, and the generated CVB0 for LDA matches a hand-written CVB0
+update for update.
 
 ---
 

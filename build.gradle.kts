@@ -118,6 +118,24 @@ tasks.register<JavaExec>("evalSubSequences") {
     jvmArgs("-Xmx4g")
 }
 
+tasks.register<JavaExec>("evalIlda") {
+    group = "topics"
+    description = "ILDA (HDP) convergence runs against LDA (-PevalArgs=\"iter seeds [bars|corpus [docs]]\")"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.knowceans.topics.IldaRuns"
+    args((findProperty("evalArgs") as String? ?: "500 5").split(" "))
+    jvmArgs("-Xmx4g")
+}
+
+tasks.register<JavaExec>("ildaMovie") {
+    group = "topics"
+    description = "ILDA on bars as an animated GIF (-PevalArgs=\"iter every splitMerge seed [out]\")"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "org.knowceans.topics.IldaMovie"
+    args((findProperty("evalArgs") as String? ?: "300 10 0 1").split(" "))
+    systemProperty("java.awt.headless", "true")
+}
+
 // API documentation of all sources, including the generated samplers: build/docs/javadoc
 tasks.javadoc {
     source(sourceSets["generated"].allJava)

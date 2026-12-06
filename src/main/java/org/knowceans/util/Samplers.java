@@ -1079,15 +1079,39 @@ public class Samplers {
 
 	/**
 	 * sample number of components m that a DP(alpha, G0) has after n samples.
-	 * This was first published by Antoniak (1974). TODO: another check, as
-	 * direct simulation of CRP tables produces higher results
+	 * This was first published by Antoniak (1974). (The 2011 TODO noted that
+	 * direct simulation of CRP tables gave higher results: that was the
+	 * Stirling cache defect fixed in 2026.)
 	 * 
 	 * @param alpha
 	 * @param n
 	 * @return
 	 */
 	public static int randAntoniak(double alpha, int n) {
-		double[] p = stirling(n);
+		// 2026 fix: the Stirling version below returned the cached row of
+		// stirling(n), multiplied it by alpha^m in place, and randMultDirect
+		// then summed it up in place: every later call with the same n drew
+		// from a corrupted distribution (alpha = 1, n = 50: mean 49.97 tables
+		// instead of 4.50), and alpha^m overflows for large n. Exact simulation
+		// of the Chinese restaurant instead: customer i opens a new table with
+		// probability alpha / (alpha + i), as in TN2011/1.
+		if (n <= 0) {
+			return 0;
+		}
+		int m = 1;
+		for (int i = 1; i < n; i++) {
+			m += randBernoulli(alpha / (alpha + i));
+		}
+		return m;
+	}
+
+	/**
+	 * the original Stirling-number version, now on a copy of the cached row;
+	 * alpha^m still overflows for large n
+	 */
+	@Deprecated
+	public static int randAntoniakStirling(double alpha, int n) {
+		double[] p = stirling(n).clone(); // 2026 fix: copy the cached row
 		double aa = 1;
 		for (int m = 0; m < p.length; m++) {
 			p[m] *= aa;
