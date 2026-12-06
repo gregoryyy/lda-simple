@@ -1,0 +1,14 @@
+[package]
+name = "lda-accel"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Collapsed Gibbs sampling for LDA, acceleration study of lda-simple"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"
