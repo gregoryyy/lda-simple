@@ -35,9 +35,13 @@ public record Script(
         public static Dim of(Expr e) { return new Dim(e, null, null); }
     }
 
-    /** {@code words = w : m, n : M, w[m].length : W} */
+    /**
+     * {@code words = w : m, n : M, w[m].length : W}; nesting is the
+     * sub-sequence relation of Fig. C.2 ({@code n in s} or {@code n ni s}),
+     * null for a flat sequence
+     */
     public record SeqDecl(String label, String var, List<String> indices, List<Expr> ranges, String total,
-        int line) {}
+        String nesting, int line) {}
 
     /** an edge declared in the section of sequence {@code seq}: {@code suptopic = x : X} */
     public record EdgeDecl(String seq, String label, String var, Expr range, int line) {}

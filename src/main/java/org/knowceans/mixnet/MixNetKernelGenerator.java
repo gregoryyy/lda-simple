@@ -27,6 +27,7 @@ import javax.tools.ToolProvider;
 import org.knowceans.mixnet.gen.SamplerGenerator;
 import org.knowceans.mixnet.model.Analyzer;
 import org.knowceans.mixnet.model.MixNet;
+import org.knowceans.mixnet.model.UnsupportedStructureException;
 import org.knowceans.mixnet.spec.ScriptParser;
 
 /**
@@ -77,6 +78,7 @@ public final class MixNetKernelGenerator {
             System.exit(1);
         }
         List<Path> files = new ArrayList<>();
+        List<Path> explicit = inputs.stream().filter(p -> !Files.isDirectory(p)).toList();
         for (Path p : inputs) {
             if (Files.isDirectory(p)) try (Stream<Path> s = Files.list(p)) {
                 s.filter(f -> f.toString().endsWith(".mxn")).sorted().forEach(files::add);
@@ -97,6 +99,10 @@ public final class MixNetKernelGenerator {
                 }
                 if (print || out == null && !run) System.out.println(src);
                 if (run || net.options().runModel() && !noRun) runModel(fqn, src, runArgs.toArray(String[]::new));
+            } catch (UnsupportedStructureException e) {
+                // a script for a structure not generated yet: skipped when a directory is processed
+                System.err.println((explicit.contains(f) ? "error: " : "skipped: ") + e.getMessage());
+                if (explicit.contains(f)) failed++;
             } catch (IllegalArgumentException e) {
                 System.err.println("error: " + e.getMessage());
                 failed++;

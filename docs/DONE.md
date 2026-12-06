@@ -57,8 +57,16 @@
   2011 samplers.
 - CLI `MixNetKernelGenerator` (`--out`, `--print`, `--run`, `--no-run`,
   `--args`).
-- Models: the 2011 `pam.mxn`, `hpam.mxn` and `hpam2.mxn` (unchanged), plus
-  new `lda.mxn` and `pam4.mxn`.
+- Models: scripts for all 11 models of thesis Fig. 6.6.
+  - The 2011 `pam.mxn`, `hpam.mxn` and `hpam2.mxn` are unchanged.
+  - The new `lda.mxn` and `pam4.mxn` generate.
+  - The new `atm`, `ldcc`, `slda`, `mmlda`, `bilda` and `srcm` scripts parse
+    and are rejected with the structure they need
+    (`UnsupportedStructureException`; GAPS Q1).
+- The parser accepts the full grammar of Fig. C.2, including sub-sequences
+  `n in s` and node couplings `phi == phi2`.
+- `docs/GAPS.md`: questions for the owner and assumptions, in the format of
+  the Lakeshore project.
 
 ### Validation
 - Bitwise equivalence (`eval.Compare`, `eval/results/equivalence.md`) for

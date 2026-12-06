@@ -204,12 +204,17 @@ public final class ScriptParser {
         if (!m.matches()) throw err(src, ln, "sequence 'words = w : m, n : M, w[m].length : W' expected");
         List<String> f = splitTop(m.group(3), ':');
         if (f.size() != 3) throw err(src, ln, "sequence needs 'indices : ranges : total'");
-        if (f.get(0).contains(" in ") || f.get(0).contains(" ni "))
-            throw err(src, ln, "sub-sequences (in/ni) are not supported yet, see docs/TODO.md");
-        List<String> idx = splitList(f.get(0));
+        // sub-sequences (Fig. C.2): "m, n in s" -- n runs inside the sequence s
+        String indices = f.get(0), nesting = null;
+        Matcher nest = Pattern.compile("(.*?)\\s+((?:in|ni)\\s+\\w+)\\s*").matcher(indices);
+        if (nest.matches()) {
+            indices = nest.group(1);
+            nesting = nest.group(2);
+        }
+        List<String> idx = splitList(indices);
         List<org.knowceans.mixnet.ir.Expr> ranges = splitList(f.get(1)).stream().map(ExprParser::parse).toList();
         if (idx.size() != ranges.size()) throw err(src, ln, "number of indices and ranges differ");
-        return new SeqDecl(m.group(1), m.group(2), idx, ranges, f.get(2).strip(), ln);
+        return new SeqDecl(m.group(1), m.group(2), idx, ranges, f.get(2).strip(), nesting, ln);
     }
 
     static NetLine netLine(String line, String src, int ln) {

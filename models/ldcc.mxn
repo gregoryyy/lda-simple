@@ -1,0 +1,42 @@
+mixnet = LDCC
+
+description:
+	Latent Dirichlet co-clustering (Shafiei & Milios 2006; Heinrich 2012,
+	Fig. 4.5(c), Fig. 6.6). Documents are sequences of segments, segments
+	sequences of words. Every segment draws a segment topic y from its
+	document, every word a word topic z from its segment, whose topic
+	distribution is coupled across documents by the hyperparameters of
+	its segment topic (component (m,s), group y). Structures N1B, E1S
+	(words are a sub-sequence of segments).
+
+preferences:
+	K = 20
+	L = 10
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+
+nodes:
+	doc-segtopic =		theta : M, L | delta : 1
+	segment-wordtopic =	thetay : M * S, K | alpha : L, K
+	topic-word =		phi : K, V | beta : 1
+
+sequences:
+	segments =		y : m, s : M, S[m] : WS
+	# E1S: words n run inside segment s
+	words =			w : m, n in s : M, w[m][s].length : W
+
+edges:
+segments = y ::
+	document =		m : M
+	segment =		s : S
+	segtopic =		y : L
+words = w ::
+	wordtopic =		z : K
+	word =			w : V
+
+network:
+	m >> theta | delta >> y
+	m,s,y >> thetay[m,s] | alpha[y] >> z
+	z >> phi | beta >> w

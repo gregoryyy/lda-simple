@@ -1,0 +1,40 @@
+mixnet = sLDA
+
+description:
+	Supervised LDA (Blei & McAuliffe 2007; Heinrich 2012, Eq. (5.10),
+	Fig. 6.6). LDA plus a response y_m per document, drawn from a Gaussian
+	regression on the empirical topic frequencies of the document's words
+	(aggregation edge E4 into a regression node N5). Needs N5/E4 support,
+	a regression library (thesis App. C.3) and response data.
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+
+nodes:
+	doc-topic =		theta : M, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+	# N5: Gaussian regression eta_c^T zbar_m with variance sigma2, no Dirichlet prior
+	response =		eta : C, K : gaussian, aggregate
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+	# E4: one response per document and class, aggregating the words' topics
+	responses =		y : m, c : M, C : MC
+
+edges:
+words = w ::
+	document =		m : M
+	topic =			z : K
+	word =			w : V
+responses = y ::
+	class =			c : C
+	response =		y : R
+
+network:
+	m >> theta | alpha >> z
+	z >> phi | beta >> w
+	z,c >> eta >> y

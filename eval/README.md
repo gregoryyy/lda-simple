@@ -56,5 +56,10 @@ Generated samplers run from their own `main` on all of NIPS, with a 90/10
 split by documents, seed 4711, hyperparameter estimation after 15
 iterations, and a final `checkState`:
 
-* `LdaGibbsSampler.txt`: LDA, K = 20, 100 iterations
-* `Pam4GibbsSampler.txt`: PAM4, X = Y = 10, 100 iterations
+| sampler | setting | perplexity before → after | time | estimated hyperparameters | checkState |
+|---|---|---|---|---|---|
+| [LDA](results/LdaGibbsSampler.txt) | K = 20, 100 iterations | 2991 → 2042 | 58 s | α = 0.119, β = 0.059 | true |
+| [PAM4](results/Pam4GibbsSampler.txt) | X = Y = 10, 100 iterations | 3005 → 2228 | 7 min | α₀ = 0.416, αˣ₀₀ = 0.020, β = 0.095 | true |
+
+PAM4 samples super- and sub-topic jointly over X·Y = 100 values per token,
+which is why it is about 7 times slower than LDA.

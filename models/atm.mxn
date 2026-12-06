@@ -1,0 +1,36 @@
+mixnet = ATM
+
+description:
+	Author-topic model (Steyvers et al. 2004; Heinrich 2012, Fig. 4.5(b),
+	Fig. 6.6). Every word is assigned to one of the document's authors,
+	drawn uniformly from the observed author set a_m (observed, sparse
+	parameter: structure N2), then a topic from the author's topic
+	distribution. Needs N2 support and the author data (data/nips/nips.authors).
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+
+nodes:
+	# N2: observed parameters, no Dirichlet prior; sparse: a_m lists the authors of m
+	doc-author =	eta : M, A : sparse
+	author-topic =	theta : A, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+
+sequences:
+	words =			w : m, n : M, w[m].length : W
+
+edges:
+words = w ::
+	document =		m : M
+	author =		x : A
+	topic =			z : K
+	word =			w : V
+
+network:
+	m >> eta >> x
+	x >> theta | alpha >> z
+	z >> phi | beta >> w

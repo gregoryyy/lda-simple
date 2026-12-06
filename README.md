@@ -40,12 +40,12 @@ hand-written `LdaGibbs` **bit for bit** ([eval/](eval/)).
 | `src/main/python/` | Python/numpy port of the ILDA sampler |
 | `src/generated/java/` | samplers generated from `models/` by `./gradlew generateSamplers` |
 | `src/test/java/` | JUnit 5 tests: parser, analyser, every model × option variant, bitwise equivalence |
-| `models/` | NoMM scripts (`.mxn`): the 2011 PAM5/HPAM1/HPAM2 specs, plus LDA and PAM4 |
+| `models/` | NoMM scripts (`.mxn`) for the 11 models of the thesis's generator results (Fig. 6.6). The 2011 specs `pam`, `hpam` and `hpam2` are unchanged; `lda` and `pam4` are new and generate; `atm`, `ldcc`, `slda`, `mmlda`, `bilda` and `srcm` need structures not generated yet ([GAPS](docs/GAPS.md) Q1) |
 | `lib/` | binary libraries without a Maven coordinate (currently none, see `lib/README.md`) |
 | `data/` | NIPS 0–12 corpus with metadata, and a toy corpus (berry95) |
 | `eval/` | evaluation script and results (equivalence, training runs) |
 | `dist/` | runnable `lda-simple.jar` (`./gradlew dist`) |
-| `docs/` | [IDEA.md](docs/IDEA.md) (design), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md) |
+| `docs/` | [IDEA.md](docs/IDEA.md) (design), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md), [GAPS.md](docs/GAPS.md) (questions for the owner, assumptions) |
 
 | package | content | origin |
 |---|---|---|
@@ -116,6 +116,12 @@ jointly (block Gibbs). The script options are those of thesis App. C:
 `code@` hooks. User-defined component selectors with `IDLE` and the `[x,y]`
 shorthand cover the C2 structures. Supported and missing parts are listed in
 [docs/DONE.md](docs/DONE.md) and [docs/TODO.md](docs/TODO.md).
+
+The generator handles N1 nodes, E1/E3 edges, C1/C2 component selection and
+one token sequence. A script that needs another structure parses, and the
+analyser rejects it with the code of that structure, e.g. N2 for ATM's
+observed author parameters. When `models/` is processed as a directory, such
+scripts are skipped with a note.
 
 **Validation.** `./gradlew eval`, or `eval/run.sh`, generates each 2011
 model with the options of a published sampler, compiles it in memory and runs

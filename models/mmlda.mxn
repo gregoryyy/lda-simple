@@ -1,0 +1,38 @@
+mixnet = MMLDA
+
+description:
+	Multi-multinomial LDA (Ramage et al. 2009; Heinrich 2012, Eq. (5.11),
+	Fig. 6.6). The document's topic distribution generates two autonomous
+	branches: topics x for its words and topics y for its tags (E2), which
+	are coupled only through theta. Needs E2 support and tag data.
+
+preferences:
+	K = 20
+	alpha = 0.1
+	corpus = nips/nips
+	iter = 100
+	iterq = 20
+
+nodes:
+	doc-topic =		theta : M, K | alpha : 1
+	topic-word =	phi : K, V | beta : 1
+	topic-tag =		psi : K, T | gamma : 1
+
+sequences:
+	words =			w : m, i : M, w[m].length : W
+	tags =			t : m, j : M, t[m].length : WT
+
+edges:
+words = w ::
+	document =		m : M
+	wordtopic =		x : K
+	word =			w : V
+tags = t ::
+	tagtopic =		y : K
+	tag =			t : T
+
+network:
+	# E2: one node, two outputs drawn separately
+	m >> theta | alpha >> x, y
+	x >> phi | beta >> w
+	y >> psi | gamma >> t

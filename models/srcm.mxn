@@ -1,0 +1,45 @@
+mixnet = SRCM
+
+description:
+	Simple relational component model (Sinkkonen et al. 2008; Heinrich
+	2012, Eq. (5.17), Fig. 6.6). Two kinds of co-occurrence in a graph:
+	links (n1, n2) and node-attribute pairs (n, a). Links and attributes
+	draw their topics from one graph-level distribution; link ends and
+	attributed nodes come from node distributions that share parameters
+	(coupled nodes, C5B). Needs C5 support and graph data.
+
+preferences:
+	K = 10
+	alpha = 0.1
+	iter = 100
+	iterq = 20
+
+nodes:
+	graph-topic =	theta : G, K | alpha : 1
+	link-nodes =	phi : K, V | beta : 1
+	attr-node =		phi2 : K, V | beta2 : 1
+	node-attr =		psi : K, A | gamma : 1
+	# C5: link ends and attributed nodes share the node distribution
+	phi == phi2
+
+sequences:
+	links =			n : g, i : G, n[g].length : NL
+	attributes =	a : g, j : G, a[g].length : NA
+
+edges:
+links = n ::
+	graph =			g : G
+	linktopic =		z : K
+	node =			n : V
+attributes = a ::
+	attrtopic =		y : K
+	attrnode =		v : V
+	attribute =		a : A
+
+network:
+	# links i and attributes j draw their topics from one graph-level node (E2)
+	g >> theta | alpha >> z, y
+	# both ends of a link are drawn from phi_z (two draws, [V x V])
+	z >> phi | beta >> n
+	y >> phi2 | beta2 >> v
+	y >> psi | gamma >> a

@@ -16,6 +16,7 @@ import org.knowceans.mixnet.ir.JavaRenderer;
 import org.knowceans.mixnet.model.Analyzer;
 import org.knowceans.mixnet.model.MixNet;
 import org.knowceans.mixnet.model.MixNet.NodeKind;
+import org.knowceans.mixnet.model.UnsupportedStructureException;
 import org.knowceans.mixnet.spec.ExprParser;
 import org.knowceans.mixnet.spec.ScriptParser;
 
@@ -69,6 +70,17 @@ class ModelTest {
         assertTrue(sc.uses("IDLE"));
         assertEquals("if (hx == 0) ksel = -1; else ksel = ((hx) * Y + hy); // [a,b] in comment",
             sc.render(Map.of("x", "hx", "y", "hy", "k", "ksel", "IDLE", "-1")));
+    }
+
+    /** scripts of thesis Fig. 6.6 that need structures not generated yet, with the structure they need */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"atm.mxn, N2", "ldcc.mxn, E1S", "slda.mxn, N5", "mmlda.mxn, E2",
+        "bilda.mxn, C2B over roots", "srcm.mxn, C5"})
+    void pendingModelsParseAndNameTheirStructure(String model, String structure) throws Exception {
+        var script = ScriptParser.parse(Path.of("models", model));
+        assertNotNull(script.name());
+        var e = assertThrows(UnsupportedStructureException.class, () -> Analyzer.analyse(script));
+        assertEquals(structure, e.structure(), e.getMessage());
     }
 
     @Test

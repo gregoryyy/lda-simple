@@ -1,0 +1,37 @@
+mixnet = BiLDA
+
+description:
+	Bi-LDA, the two-branch case of multi-LDA (Porteous et al. 2008;
+	Heinrich 2012, Eq. (5.14), Fig. 6.6). Ratings r of a user-movie matrix:
+	a movie topic x from the movie, a user topic y from the user, and the
+	rating from the component (x,y) (combined hidden index, C2B). Users and
+	movies are two root edges of one rating sequence (independent
+	sequences). Needs support for several roots and rating data.
+
+preferences:
+	K = 10
+	L = 10
+	alpha = 0.1
+	iter = 100
+	iterq = 20
+
+nodes:
+	movie-topic =	theta : M, K | alpha : 1
+	user-topic =	zeta : U, L | alphau : 1
+	rating =		phi : K, L, R | beta : 1
+
+sequences:
+	ratings =		r : u, m : U, M : NR
+
+edges:
+ratings = r ::
+	user =			u : U
+	movie =			m : M
+	movietopic =	x : K
+	usertopic =		y : L
+	rating =		r : R
+
+network:
+	m >> theta | alpha >> x
+	u >> zeta | alphau >> y
+	x,y >> phi | beta >> r
