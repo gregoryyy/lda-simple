@@ -92,6 +92,12 @@ the same in the Python port.
 `eval/results/`. K stabilises on bars at the true number of bars, and the
 NIPS perplexity is at least that of LDA.
 
+*Status 2026-12-06:* the defects are fixed (library Antoniak sampler,
+`IldaGibbs` bookkeeping, Python port). On bars, every seed recovers all 10
+bars, with one or two split over two topics (K1% 10–12), at the perplexity
+of LDA with the same K and hyperparameters (`eval/results/ilda-bars.md`).
+NIPS runs pending (TODO).
+
 **B2 Visual convergence runs.** Render the topic–word matrices of the bars
 corpus as images per iteration (`TopicMatrixPanel`, headless, to PNG and an
 animation). Show:
@@ -105,6 +111,11 @@ animation). Show:
 
 *Done when:* the animations are in `eval/results/`, and split–merge is an
 option with a measured effect on the convergence speed of K.
+
+*Status 2026-12-06 (started):* headless animations (`topics.IldaMovie`) and
+a split–merge move on the tables of the franchise, verified against long
+Gibbs chains on a tiny corpus. On bars, it fragments the topics instead of
+merging the split bar; the open questions are in TODO.
 
 **B3 Alternative HDP formulations.** ILDA implements the direct-assignment
 sampler of Teh et al. (2006). Implement the other formulations of that

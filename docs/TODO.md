@@ -52,6 +52,41 @@ Other structure work:
 - [ ] **Non-parametric nodes:** a DP/HDP node type that would make the
       `topics.simple.IldaGibbs` direct-assignment sampler a generated model.
 
+## ILDA (ROAD B1–B3)
+
+Fixed on 2026-12-06: the Antoniak table sampler of the library and the
+bookkeeping of `topics.simple.IldaGibbs` (`2026 fix`); bars runs in
+`eval/results/ilda-bars.md`. Split–merge started (B2).
+
+- [ ] **B1 NIPS runs:** three seeds of 1000 iterations against LDA at ILDA's
+      K and hyperparameters (`IldaRuns 1000 1 data/nips/nips 0 <seed>`), into
+      `eval/results/ilda-nips.md`; then B1 in DONE, ROAD, the revival report
+      (a section on the ILDA defects), eval/README and `eval/run.sh`.
+- [ ] **B1 on bars:** one or two bars stay split over two topics (K1% 10–12
+      instead of 10). The duplicate topic also absorbs tokens of other
+      bars, so a merge alone does not resolve it.
+- [ ] **B2 split–merge, measure:** `IldaRuns 500 5 bars 0 1 20` against the
+      Gibbs runs; write `eval/results/ilda-splitmerge.md` (the posterior check
+      on a tiny corpus, the bars runs, the GIFs).
+- [ ] **B2 finding to check:** with split–merge, bars fragment into more
+      topics (K1% 22 against 11 after 300 iterations) at the same perplexity.
+      Hypothesis: the posterior of K is broad, the more so with the 2011
+      hyperpriors on alpha and gamma (Gamma(5, 0.1), mean 50), and Gibbs
+      alone looks cleaner because it mixes poorly. Test weaker hyperpriors
+      (`setGammaPrior`) and fixed hyperparameters over seeds.
+- [ ] **B2 proposals:** merge proposals aimed at similar topics (pairs drawn
+      by the similarity of their word distributions, with that probability in
+      the acceptance ratio); a merge followed by restricted Gibbs over the
+      absorbed tokens.
+- [ ] **B2 animations:** births, deaths, splits and merges side by side for
+      Gibbs and split–merge, once the proposals have an effect; optionally
+      several seeds.
+- [ ] **Paper listing** (`topics.paper.IldaGibbs`): run it on bars with the
+      fixed library to document what its own defects do (kept verbatim).
+- [ ] **Python port:** stick-breaking and initialisation fixed, but it
+      remains slow (pure Python loops); vectorise or document its limits.
+      Mirror split–merge only if needed.
+
 ## C target (GAPS Q6: estimate)
 
 The thesis generator also emitted C. The 2026 AST is close to the original's
