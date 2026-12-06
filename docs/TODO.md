@@ -1,6 +1,6 @@
 # TODO
 
-Open points of the 2026 revival, roughly by priority. The meta-sampler rejects
+Open points of the 2026 revival, roughly by priority. The long-term plan is in [ROAD.md](ROAD.md). The meta-sampler rejects
 unsupported structures with a message instead of generating wrong code.
 
 ## Meta-sampler: model coverage (thesis typology, Ch. 4/5)

@@ -51,7 +51,7 @@ reports the revival and its experiments.
 | `data/` | NIPS 0–12 corpus with metadata, and a toy corpus (berry95) |
 | `eval/` | evaluation script and results (equivalence, training runs) |
 | `dist/` | runnable `lda-simple.jar`, built locally by `./gradlew dist` (not committed) |
-| `docs/` | [MODELS.md](docs/MODELS.md) (models and generation), [IDEA.md](docs/IDEA.md) (design), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md), [GAPS.md](docs/GAPS.md) (questions for the owner, assumptions), [sessions/](docs/sessions/) (logs of the author's prompts) |
+| `docs/` | [MODELS.md](docs/MODELS.md) (models and generation), [IDEA.md](docs/IDEA.md) (design), [ROAD.md](docs/ROAD.md) (long-term roadmap), [TODO.md](docs/TODO.md), [DONE.md](docs/DONE.md), [GAPS.md](docs/GAPS.md) (questions for the owner, assumptions), [sessions/](docs/sessions/) (logs of the author's prompts) |
 
 All packages are below `org.knowceans`. Each has a `package-info.java` that
 says what it is and how it was created; `./gradlew javadoc` builds the API
