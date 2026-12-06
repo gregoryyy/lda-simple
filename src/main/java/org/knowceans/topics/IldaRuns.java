@@ -28,9 +28,9 @@ import org.knowceans.util.CokusRandom;
  * per iteration.
  *
  * <p>
- * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed [split-merge]]]]]]}, corpus
+ * Usage: {@code IldaRuns [iterations [seeds [corpus [docs [first seed [split-merge [report]]]]]]]}, corpus
  * {@code bars} (default) or a file base such as {@code data/nips/nips};
- * Markdown to stdout.
+ * Markdown to stdout; progress every report iterations (default 10) to stderr.
  */
 public final class IldaRuns {
 
@@ -43,6 +43,8 @@ public final class IldaRuns {
         int first = args.length > 4 ? Integer.parseInt(args[4]) : 1;
         int sm = args.length > 5 ? Integer.parseInt(args[5]) : 0;
         int niterq = 20, every = Math.max(1, niter / 5);
+        // progress on stderr every `report` iterations, with the perplexity every `every`
+        int report = args.length > 6 ? Integer.parseInt(args[6]) : 10;
         boolean bars = data.equals("bars");
         int barsK = 10;
         double[][] truth = bars ? bars(barsK) : null;
@@ -74,11 +76,20 @@ public final class IldaRuns {
             g.init();
             StringBuilder trace = new StringBuilder("seed " + seed + ":");
             long t0 = System.nanoTime();
-            for (int it = 0; it < niter; it += every) {
-                g.run(Math.min(every, niter - it));
-                double p = ppx(g, niterq);
-                trace.append(String.format(" %d: %d / %d / %.2f;", Math.min(it + every, niter), g.getK(),
-                    k1(g.getTopicCounts()), p));
+            for (int it = 0; it < niter;) {
+                int n = Math.min(Math.min(report, every - it % every), niter - it);
+                g.run(n);
+                it += n;
+                String p = "";
+                if (it % every == 0 || it == niter) {
+                    double pp = ppx(g, niterq);
+                    trace.append(String.format(" %d: %d / %d / %.2f;", it, g.getK(), k1(g.getTopicCounts()), pp));
+                    p = String.format(", ppx %.2f", pp);
+                }
+                double[] hh = g.getHyper();
+                System.err.printf("seed %d ILDA iteration %d: K %d, K1%% %d, alpha %.3f, beta %.4f, gamma %.3f%s, "
+                    + "%.2f s / iteration, %.0f s%n", seed, it, g.getK(), k1(g.getTopicCounts()), hh[0], hh[1], hh[2],
+                    p, (System.nanoTime() - t0) / 1e9 / it, (System.nanoTime() - t0) / 1e9);
             }
             double sec = (System.nanoTime() - t0) / 1e9 / niter;
             out.println(trace.substring(0, trace.length() - 1) + (sm > 0 ? String.format(
@@ -99,7 +110,14 @@ public final class IldaRuns {
             try {
                 lda.init();
                 t0 = System.nanoTime();
-                lda.run(niter);
+                // LdaGibbs has fixed hyperparameters, so chunks give the same chain
+                for (int it = 0; it < niter;) {
+                    int n = Math.min(report, niter - it);
+                    lda.run(n);
+                    it += n;
+                    System.err.printf("seed %d LDA (K = %d) iteration %d: %.2f s / iteration%n", seed, KL, it,
+                        (System.nanoTime() - t0) / 1e9 / it);
+                }
                 lsec = (System.nanoTime() - t0) / 1e9 / niter;
                 lppx = ppx(lda, niterq);
             } finally {
